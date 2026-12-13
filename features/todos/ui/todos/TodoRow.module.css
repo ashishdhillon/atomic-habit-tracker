@@ -1,0 +1,49 @@
+/* TodoRow — a list row: tick box, title + facts, action buttons. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+
+.check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: var(--space-1) 0 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.done .title {
+  color: var(--text-subtle);
+  text-decoration: line-through;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.starOn {
+  fill: var(--primary);
+  color: var(--primary);
+}
