@@ -36,6 +36,7 @@ The helper is guarded for the local Docker database URL on `localhost:55432`.
 
 - `randomize` / `randomize-data` are aliases for `random-data`.
 - `fake-history` / `history-data` create richer past habits, notes, check-ins, journals, weekly reviews, lesson progress, and formation verdicts.
+- `random-data` also gives each demo user five sample todos for `/todos`: a favourite, an overdue one, a weekly recurring one, a done one linked to their first habit, and one allocated to next week (`demo1@atomicly.local` / `Atomicly1!`).
 - Both seeders also randomly link a disjoint subset of each user's habits into 1–2 stack chains (length 2–4) so the Today wallet stack and the Stack tab have real data to render.
 - Pass `-CleanFirst -Force` when a fresh local test dataset is needed.
 - Use the direct PowerShell helper (not `npm run`) when passing switch flags such as `-CleanFirst` or `-Force`.
