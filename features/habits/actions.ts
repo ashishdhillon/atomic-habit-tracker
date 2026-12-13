@@ -30,16 +30,32 @@ const log = logger.child({ module: "actions.domain" });
  * Delete the recurring todo a new habit was made from. The habit is already
  * saved, so a missing todo (deleted elsewhere, or someone else's) is only
  * logged; it never undoes the habit.
+ *
+ * Returns whether the todo is gone from the user's list. If the delete itself
+ * fails (e.g. the database hiccups), the habit still stands: we log a warning
+ * and report `false` so the browser keeps showing the todo.
  */
-async function removePromotedTodo(userId: string, todoId: string): Promise<void> {
-  const removed = await deleteTodo(userId, todoId);
-  log.info("Removed todo turned into habit", {
-    event: "habit.promoted_from_todo",
-    userId: redactUserId(userId),
-    todoId,
-    removed: removed.ok,
-  });
-  revalidatePath("/todos");
+async function removePromotedTodo(userId: string, todoId: string): Promise<boolean> {
+  try {
+    const removed = await deleteTodo(userId, todoId);
+    log.info("Removed todo turned into habit", {
+      event: "habit.promoted_from_todo",
+      userId: redactUserId(userId),
+      todoId,
+      removed: removed.ok,
+    });
+    revalidatePath("/todos");
+    // "not_found" also means the todo is no longer in this user's list.
+    return true;
+  } catch (error) {
+    log.warn("Habit created but its source todo could not be removed", {
+      event: "habit.promoted_from_todo.failed",
+      userId: redactUserId(userId),
+      todoId,
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
+    return false;
+  }
 }
 
 /**
@@ -78,7 +94,11 @@ export async function createHabitAction(draft: HabitDraft, fromTodoId?: string):
   // Only revalidate cached pages when a habit was actually created; a cap
   // refusal changes nothing on the server.
   if (result.ok) {
-    if (typeof fromTodoId === "string" && fromTodoId) await removePromotedTodo(userId, fromTodoId);
+    if (typeof fromTodoId === "string" && fromTodoId) {
+      const promotedTodoRemoved = await removePromotedTodo(userId, fromTodoId);
+      revalidateApp();
+      return { ...result, promotedTodoRemoved };
+    }
     revalidateApp();
   }
   return result;

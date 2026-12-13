@@ -47,6 +47,31 @@ describe("createHabitAction: turning a recurring todo into a habit", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/todos");
   });
 
+  it("still returns the saved habit when deleting the todo fails", async () => {
+    // Given: the habit saves, but the todo delete throws (e.g. a database hiccup)
+    mocks.createHabit.mockResolvedValue({ ok: true, habit: testHabit({ id: "h_new" }) });
+    mocks.deleteTodo.mockRejectedValue(new Error("connection reset"));
+    const { createHabitAction } = await import("@/features/habits/actions");
+
+    // When
+    const result = await createHabitAction(draft, "todo_1");
+
+    // Then: the action resolves with the habit and says the todo is still there
+    expect(result).toMatchObject({ ok: true, habit: { id: "h_new" }, promotedTodoRemoved: false });
+  });
+
+  it("reports the todo as removed after a successful delete", async () => {
+    // Given: both the habit save and the todo delete succeed
+    mocks.createHabit.mockResolvedValue({ ok: true, habit: testHabit({ id: "h_new" }) });
+    const { createHabitAction } = await import("@/features/habits/actions");
+
+    // When
+    const result = await createHabitAction(draft, "todo_1");
+
+    // Then
+    expect(result).toMatchObject({ ok: true, promotedTodoRemoved: true });
+  });
+
   it("leaves the todo untouched when the habit cap refuses the create", async () => {
     // Given: the user already has the maximum number of active habits
     mocks.createHabit.mockResolvedValue({ ok: false, reason: "cap" });

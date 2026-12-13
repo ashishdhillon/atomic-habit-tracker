@@ -9,7 +9,7 @@ import {
   toggleHabitAction,
   updateHabitAction,
 } from "@/features/habits/actions";
-import { testHabit } from "@/lib/test/fixtures";
+import { testHabit, testTodo } from "@/lib/test/fixtures";
 import { useStore } from "@/lib/store";
 import type { Habit } from "@/lib/types";
 
@@ -263,6 +263,45 @@ describe("addHabit behavior", () => {
     expect(result.current.habits).toHaveLength(1);
     expect(result.current.habits[0].id).toBe("server-h1");
     expect(result.current.habits[0].name).toBe("Meditate");
+  });
+});
+
+describe("addHabit from a todo (Turn into habit)", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.mocked(createHabitAction).mockReset();
+  });
+
+  /** Add a habit made from todo "chore" and let the server answer with `promotedTodoRemoved`. */
+  async function promote(promotedTodoRemoved: boolean) {
+    vi.mocked(createHabitAction).mockResolvedValueOnce({
+      ok: true,
+      habit: testHabit({ id: "server-h1", name: "Water plants" }),
+      promotedTodoRemoved,
+    });
+    const snapshot = { ...makeSnapshot([]), todos: [testTodo({ id: "chore", title: "Water plants" })] };
+    const { result } = renderHook(() => useStore(snapshot));
+    await act(async () => {
+      result.current.addHabit({ name: "Water plants", identity: "a gardener" }, "chore");
+      await Promise.resolve();
+    });
+    return result;
+  }
+
+  it("drops the todo from the list when the server removed it", async () => {
+    // Given / When: the habit is saved and the server deleted the source todo
+    const result = await promote(true);
+    // Then: the habit exists and the todo is gone
+    expect(result.current.habits.map((habit) => habit.id)).toEqual(["server-h1"]);
+    expect(result.current.todos).toHaveLength(0);
+  });
+
+  it("keeps the todo when the server saved the habit but could not remove the todo", async () => {
+    // Given / When: the habit is saved but the todo delete failed on the server
+    const result = await promote(false);
+    // Then: the habit is shown and the todo is still listed, matching the database
+    expect(result.current.habits.map((habit) => habit.id)).toEqual(["server-h1"]);
+    expect(result.current.todos.map((todo) => todo.id)).toEqual(["chore"]);
   });
 });
 

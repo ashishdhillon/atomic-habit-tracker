@@ -101,7 +101,8 @@ export function useHabitsSlice(
           currentHabits.map((habit) => (habit.id === tempId ? result.habit : habit)),
         );
         // The server deleted the source todo; mirror that in the client list.
-        if (fromTodoId) onTodoPromoted?.(fromTodoId);
+        // If the server could not delete it, the todo still exists, so keep it.
+        if (fromTodoId && result.promotedTodoRemoved !== false) onTodoPromoted?.(fromTodoId);
       },
       failure: {
         log: "Habit creation failed",

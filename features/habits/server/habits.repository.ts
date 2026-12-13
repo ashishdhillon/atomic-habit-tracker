@@ -75,7 +75,9 @@ export async function countActiveHabits(userId: string, db: DbClient = defaultDb
  * a generic digest), which would otherwise hide *why* a create was refused.
  */
 export type CreateHabitResult =
-  | { ok: true; habit: Habit }
+  // `promotedTodoRemoved` is only set by the "Turn into habit" action: true
+  // when the source todo is gone, false when it could not be removed.
+  | { ok: true; habit: Habit; promotedTodoRemoved?: boolean }
   | { ok: false; reason: "cap" };
 
 export async function createHabit(
