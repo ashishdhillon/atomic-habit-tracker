@@ -1,0 +1,116 @@
+/**
+ * How todos are arranged on screen. Pure functions over a list of todos and
+ * "today" (a YYYY-MM-DD day key passed in by the caller), used by the List,
+ * Board and Week views.
+ */
+
+import type { Todo, TodoStatus } from "@/lib/types";
+
+import { addDays, mondayOf } from "./day-keys";
+import { isOpenStatus } from "./todo-caps";
+
+export interface TodoListSections {
+  favourites: Todo[];
+  overdue: Todo[];
+  today: Todo[];
+  upcoming: Todo[];
+  noDate: Todo[];
+  done: Todo[];
+}
+
+export type TodoBoardColumns = Record<TodoStatus, Todo[]>;
+
+export interface TodoWeekDay {
+  /** The day this column shows (YYYY-MM-DD). */
+  date: string;
+  todos: Todo[];
+}
+
+export interface TodoWeekColumns {
+  /** Monday of the week shown. */
+  weekStart: string;
+  /** Seven columns, Monday first. */
+  days: TodoWeekDay[];
+  /** Todos allocated to this week without a due date inside it. */
+  thisWeek: Todo[];
+}
+
+/** Order within a column: the user's manual position, then oldest first as a tie-break. */
+function byPosition(a: Todo, b: Todo): number {
+  return a.position - b.position || a.createdAt.localeCompare(b.createdAt);
+}
+
+/** Dated sections read best soonest-first; position breaks ties on the same day. */
+function byDueDate(a: Todo, b: Todo): number {
+  return (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || byPosition(a, b);
+}
+
+/** Newest completion first, so the Done section shows what was just finished. */
+function byCompletedDesc(a: Todo, b: Todo): number {
+  return (b.completedOn ?? "").localeCompare(a.completedOn ?? "") || byPosition(a, b);
+}
+
+/** An open todo whose due date is before today. Done todos are never overdue. */
+export function isOverdue(todo: Todo, today: string): boolean {
+  return isOpenStatus(todo.status) && todo.dueDate !== null && todo.dueDate < today;
+}
+
+/**
+ * List view sections. Each todo appears exactly once:
+ * - done todos go to Done;
+ * - open favourites go to Favourites, even when overdue (the card shows an
+ *   overdue badge via `isOverdue`);
+ * - other open todos go to Overdue, Today, Upcoming or No date by due date.
+ */
+export function groupForList(todos: readonly Todo[], today: string): TodoListSections {
+  const sections: TodoListSections = { favourites: [], overdue: [], today: [], upcoming: [], noDate: [], done: [] };
+  for (const todo of todos) {
+    if (!isOpenStatus(todo.status)) sections.done.push(todo);
+    else if (todo.favorite) sections.favourites.push(todo);
+    else if (todo.dueDate === null) sections.noDate.push(todo);
+    else if (todo.dueDate < today) sections.overdue.push(todo);
+    else if (todo.dueDate === today) sections.today.push(todo);
+    else sections.upcoming.push(todo);
+  }
+  sections.favourites.sort(byPosition);
+  sections.overdue.sort(byDueDate);
+  sections.today.sort(byPosition);
+  sections.upcoming.sort(byDueDate);
+  sections.noDate.sort(byPosition);
+  sections.done.sort(byCompletedDesc);
+  return sections;
+}
+
+/** Board view: one column per status, each ordered by position. */
+export function groupForBoard(todos: readonly Todo[]): TodoBoardColumns {
+  const columns: TodoBoardColumns = { todo: [], doing: [], done: [] };
+  for (const todo of todos) columns[todo.status].push(todo);
+  columns.todo.sort(byPosition);
+  columns.doing.sort(byPosition);
+  columns.done.sort(byPosition);
+  return columns;
+}
+
+/**
+ * Week view for the Monday-Sunday week containing `today`.
+ * - A todo due on one of the seven days sits in that day's column (any status).
+ * - A todo allocated to this week (`weekOf` = this Monday) whose due date is
+ *   not inside the week sits in the "This week" lane.
+ * - Everything else is outside this week and is not shown.
+ */
+export function groupForWeek(todos: readonly Todo[], today: string): TodoWeekColumns {
+  const weekStart = mondayOf(today);
+  const days: TodoWeekDay[] = Array.from({ length: 7 }, (_, index) => ({ date: addDays(weekStart, index), todos: [] }));
+  const dayIndex = new Map(days.map((day, index) => [day.date, index]));
+  const thisWeek: Todo[] = [];
+
+  for (const todo of todos) {
+    const index = todo.dueDate === null ? undefined : dayIndex.get(todo.dueDate);
+    if (index !== undefined) days[index].todos.push(todo);
+    else if (todo.weekOf === weekStart) thisWeek.push(todo);
+  }
+
+  for (const day of days) day.todos.sort(byPosition);
+  thisWeek.sort(byPosition);
+  return { weekStart, days, thisWeek };
+}
