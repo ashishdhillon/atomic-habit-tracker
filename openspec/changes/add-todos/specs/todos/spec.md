@@ -197,6 +197,10 @@ The system SHALL provide a Week view of the current Monday-Sunday week with one 
 - **WHEN** the user moves a card into the Thursday column
 - **THEN** its due date becomes this week's Thursday
 
+#### Scenario: Done cards stay below open cards in a day
+- **WHEN** a Week day column holds both open and done todos and the user drops an open card onto a done card
+- **THEN** open cards are listed first in their manual order, done cards follow newest completion first, and the dropped card lands at the end of the open cards
+
 ### Requirement: Moving cards is accessible
 Every move available by drag and drop SHALL also be available through a "Move to..." menu and by keyboard, and SHALL be announced to assistive technology. Animations SHALL honour reduced-motion preferences. Tick boxes, drag handles and "Move to..." controls SHALL have a tap area of at least 44px.
 
