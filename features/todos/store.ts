@@ -93,10 +93,18 @@ export function useTodosSlice(
     showToast,
   });
 
-  /** Refuse early (no server call) when a cap is already full; returns true when blocked. */
+  /**
+   * Refuse early (no server call) when a cap is already full; returns true when blocked.
+   * When reopening a recurring todo, pass its id as `reopeningId`: the server
+   * deletes that todo's still-open next occurrence, so that copy frees a slot
+   * and must not be counted.
+   */
   const blockedByCap = useCallback(
-    (adding: { open: boolean; recurring: boolean }, toastTitle: string) => {
-      const reason = capReason(countOpenTodos(todosRef.current), adding);
+    (adding: { open: boolean; recurring: boolean }, toastTitle: string, reopeningId?: string) => {
+      const counted = reopeningId
+        ? todosRef.current.filter((todo) => !(todo.generatedFromId === reopeningId && isOpenStatus(todo.status)))
+        : todosRef.current;
+      const reason = capReason(countOpenTodos(counted), adding);
       if (!reason) return false;
       clientLogger.info("Todo change blocked by cap", { event: "store.todo.cap_blocked", reason });
       showToast(toastTitle, todoRefusalMessage(reason));
@@ -174,7 +182,7 @@ export function useTodosSlice(
       const existing = todosRef.current.find((todo) => todo.id === id);
       // Moving a done todo back to To do / Doing reopens it, which needs a free open slot.
       const reopens = Boolean(existing && !isOpenStatus(existing.status) && move.status && isOpenStatus(move.status));
-      if (reopens && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast)) return false;
+      if (reopens && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast, id)) return false;
       const today = todayKey();
       return changeTodo(id, (todo) => applyTodoMove(todo, move, today), () => moveTodoAction(id, move, today), {
         info: "Moving todo",
@@ -205,7 +213,7 @@ export function useTodosSlice(
       const toast = "Couldn't reopen todo";
       const existing = todosRef.current.find((todo) => todo.id === id);
       const wasDone = Boolean(existing && !isOpenStatus(existing.status));
-      if (wasDone && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast)) return false;
+      if (wasDone && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast, id)) return false;
       const today = todayKey();
       return changeTodo(id, (todo) => applyTodoMove(todo, { status }, today), () => reopenTodoAction(id, status), {
         info: "Reopening todo",
