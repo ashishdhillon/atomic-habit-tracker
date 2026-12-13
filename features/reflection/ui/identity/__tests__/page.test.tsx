@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dateAdd, todayKey } from "@/lib/helpers";
+import { dateAdd, fmt, todayKey } from "@/lib/helpers";
 import type { Habit, WeeklyReview } from "@/lib/types";
 
 const storeMock = vi.hoisted(() => ({
@@ -169,6 +169,12 @@ describe("IdentityView", () => {
       const trend = within(card.getByRole("list", { name: "Votes per week, last 8 weeks" }));
       expect(trend.getAllByRole("listitem")).toHaveLength(8);
       expect(trend.getAllByRole("listitem")[7].textContent).toContain("1 vote");
+      // Each bar also shows its count and week start date on screen, not only to screen readers.
+      const lastWeek = trend.getAllByRole("listitem")[7];
+      expect(within(lastWeek).getByText("1", { selector: "[aria-hidden='true']" })).toBeTruthy();
+      expect(
+        within(lastWeek).getByText(fmt.short(dateAdd(today, -6)), { selector: "[aria-hidden='true']" }),
+      ).toBeTruthy();
       expect(card.getByRole("link", { name: /^Week of/ }).getAttribute("href")).toBe("/review");
       expect(card.getByText("Read every night")).toBeTruthy();
     });

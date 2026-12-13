@@ -60,12 +60,22 @@ function IdentityCard({ item, streak }: { item: Progress; streak: (habit: Habit)
         <h3 className={styles.blockTitle}>Votes per week</h3>
         <ol className={styles.trend} aria-label="Votes per week, last 8 weeks">
           {item.weekly.map((week) => (
-            <li key={week.weekStartKey} className={styles.bar} title={`Week of ${fmt.short(week.weekStartKey)}`}>
-              <span
-                className={styles.barFill}
-                // Bar height is data-driven, so it is passed as a custom property.
-                style={{ ["--pct" as string]: `${Math.round((week.votes / max) * 100)}%` }}
-              />
+            <li key={week.weekStartKey} className={styles.week}>
+              {/* Visible count and date so sighted touch/keyboard users can read each bar;
+                  screen readers get the full sentence below instead. */}
+              <span className={styles.weekCount} aria-hidden="true">
+                {week.votes}
+              </span>
+              <span className={styles.bar}>
+                <span
+                  className={styles.barFill}
+                  // Bar height is data-driven, so it is passed as a custom property.
+                  style={{ ["--pct" as string]: `${Math.round((week.votes / max) * 100)}%` }}
+                />
+              </span>
+              <span className={styles.weekLabel} aria-hidden="true">
+                {fmt.short(week.weekStartKey)}
+              </span>
               <span className={styles.srOnly}>
                 Week of {fmt.short(week.weekStartKey)}: {votesLabel(week.votes)}
               </span>

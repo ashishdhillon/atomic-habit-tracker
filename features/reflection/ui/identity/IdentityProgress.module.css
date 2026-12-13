@@ -85,23 +85,42 @@
   color: var(--text-muted);
 }
 
-/* Weekly trend: 8 equal columns, each bar's height is the week's share of the
-   busiest week (passed in as --pct). Oldest week on the left. */
+/* Weekly trend: 8 equal columns, each a vote count over a bar over the week's
+   start date. Bar height is the week's share of the busiest week (passed in as
+   --pct). Oldest week on the left. */
 .trend {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  align-items: end;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: var(--space-1);
-  height: 64px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.bar {
+.week {
   position: relative;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.weekCount,
+.weekLabel {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.weekLabel {
+  color: var(--text-subtle);
+  overflow-wrap: anywhere;
+}
+.bar {
+  display: flex;
   align-items: flex-end;
-  height: 100%;
+  width: 100%;
+  height: 48px;
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
@@ -124,7 +143,7 @@
   }
 }
 
-/* Text for screen readers only; the bars themselves are decorative. */
+/* Full sentence for screen readers; the visible count, bar and date are aria-hidden. */
 .srOnly {
   position: absolute;
   width: 1px;
