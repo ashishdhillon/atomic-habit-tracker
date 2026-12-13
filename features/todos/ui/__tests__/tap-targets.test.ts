@@ -46,4 +46,14 @@ describe("todos tap targets", () => {
     expect(hitArea).toMatch(/width:\s*44px/);
     expect(hitArea).toMatch(/height:\s*44px/);
   });
+
+  it("wraps the 20px tick box in a 44px tap area", () => {
+    // Given / When: the list row's tick box and its wrapper
+    const box = rule("todos/TodoRow.module.css", ".check");
+    const hitArea = rule("todos/TodoRow.module.css", ".checkHit");
+    // Then
+    expect(box).toMatch(/width:\s*20px/);
+    expect(hitArea).toMatch(/width:\s*44px/);
+    expect(hitArea).toMatch(/height:\s*44px/);
+  });
 });

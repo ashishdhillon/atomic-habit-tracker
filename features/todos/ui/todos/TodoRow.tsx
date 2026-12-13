@@ -30,14 +30,17 @@ export function TodoRow({ todo, today, habits, onEdit }: TodoRowProps) {
 
   return (
     <li className={[styles.row, done ? styles.done : ""].filter(Boolean).join(" ")} aria-busy={pending || undefined}>
-      <input
-        type="checkbox"
-        className={styles.check}
-        checked={done}
-        disabled={pending}
-        onChange={() => void toggleDone(todo)}
-        aria-label={done ? `Mark "${todo.title}" as not done` : `Mark "${todo.title}" as done`}
-      />
+      {/* The label is a 44px tap area around the small tick box; tapping anywhere in it ticks the box. */}
+      <label className={styles.checkHit}>
+        <input
+          type="checkbox"
+          className={styles.check}
+          checked={done}
+          disabled={pending}
+          onChange={() => void toggleDone(todo)}
+          aria-label={done ? `Mark "${todo.title}" as not done` : `Mark "${todo.title}" as done`}
+        />
+      </label>
       <div className={styles.body}>
         <span className={styles.title}>{todo.title}</span>
         <TodoMeta todo={todo} today={today} habits={habits} />

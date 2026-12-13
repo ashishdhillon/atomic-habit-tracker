@@ -141,6 +141,21 @@ describe("TodosView list", () => {
     expect(reopenTodo).toHaveBeenCalledWith("fin");
   });
 
+  it("ticks a todo off when the tap lands on the area around the small tick box", () => {
+    // Given: one open todo
+    const completeTodo = vi.fn(async () => true);
+    renderView({ completeTodo, todos: [testTodo({ id: "open", title: "Open one" })] });
+
+    // When: the 44px area around the box (its label wrapper) is tapped, not the box itself
+    const box = screen.getByRole("checkbox", { name: 'Mark "Open one" as done' });
+    const hitArea = box.closest("label");
+    expect(hitArea).not.toBeNull();
+    fireEvent.click(hitArea!);
+
+    // Then: the todo is completed
+    expect(completeTodo).toHaveBeenCalledWith("open");
+  });
+
   it("toggles a favourite with a pressed-state button", () => {
     // Given: a non-favourite todo
     const updateTodo = vi.fn(async () => true);
