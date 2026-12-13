@@ -62,12 +62,15 @@
    - Shape: `recurrence = { kind: "daily" } | { kind: "weekly", weekdays: number[] } | { kind: "monthly", day: 1..31 }`.
    - Completing an occurrence inserts its successor with `generatedFromId = <completed id>` in the same transaction. The pure function `nextDueDate(recurrence, fromDueDate)` in `model/recurrence.ts` computes the next date. Monthly dates clamp to the month's last day.
    - Reopening deletes the successor, found by `generatedFromId`, if it is still open.
+   - A successor is created only on a real open-to-done transition. Completing (or moving to Done) a todo that is already done returns its existing successor, if any, and never recreates one the user deleted.
    - Why not one row whose due date advances? Completion history (`completedOn`) is needed for food and the identity "todos done" count, and caps stay simple: a series always has at most one open row.
    - Rejected: a separate completion log table. It is more schema for the same result.
 
 3. **Caps.**
    - `model/todo-caps.ts` exports `MAX_OPEN_TODOS = 50` and `MAX_OPEN_RECURRING = 10`.
-   - The repository counts inside the write transaction for create, reopen and edit-to-recurring. On breach it returns a typed `TodoCapError`, the same pattern as the habit cap.
+   - The repository counts inside the write transaction for create, reopen, edit-to-recurring and moves out of Done. On breach it returns a typed `TodoCapError`, the same pattern as the habit cap.
+   - Each of those transactions (and the backup import's todo transaction) first takes a per-user Postgres advisory lock, `lockUserTodos(tx, userId)` (`pg_advisory_xact_lock(hashtext(userId))`), so two concurrent writes cannot both read 49 and pass the cap.
+   - The client's early check does not count a reopened todo's still-open successor, since the server deletes it in the same write.
    - Completing a recurring todo swaps one open row for another, so the count stays the same and needs no cap check.
    - Backup import skips open todos past either cap and adds them to the import's existing `skipped` count (no separate counter). Done todos are never capped.
 
@@ -81,6 +84,7 @@
 5. **Identity progress.**
    - `buildIdentityProgress()` takes an optional `todos` input and adds `todosDone` per identity, without touching `totalVotes`.
    - Identities that appear only on todos are included, the same way identities that appear only on reviews are.
+   - The snapshot only loads done todos from the last 30 days, so it also carries `olderTodoIdentityCounts` (done todos completed before that window, counted per identity label) and the window start. `buildIdentityProgress()` adds these to the loaded todos, so totals stay all-time.
 
 6. **UI and bundle.**
    - `app/(root)/todos/page.tsx` renders `TodosView` from `@/features/todos/ui`.
@@ -92,16 +96,26 @@
 
 7. **Navigation.**
    - Add a "Todos" item to `components/nav/nav-items.ts`, in the sidebar but not the mobile tab bar, which is already full.
+   - On small screens (no sidebar) the mobile top bar shows a "Todos" icon link next to "New habit", so `/todos` is always reachable.
    - Use an Alt+Shift key not already taken, chosen during implementation and checked against `useNavShortcuts`.
 
 8. **Turn into habit.**
    - It links to `/habits/new?fromTodo=<id>`, and the new-habit flow pre-fills the name and identity.
    - `createHabitAction(draft, fromTodoId?)` accepts an optional `fromTodoId`. Only after the habit is created successfully does it delete that todo (user-scoped), as a separate step rather than in the same transaction, so the habits slice does not reach into the todos repository's transaction. If the habit cap (or any other error) rejects creation, the todo is left untouched. If the todo is already gone (or not the user's), the habit still stands; the delete outcome is logged.
+   - If deleting the todo throws after the habit is saved, the error is logged as a warning and the action still returns the created habit with `promotedTodoRemoved: false`; the client then keeps the todo in its list.
 
 9. **Store.**
    - `todos: Todo[]` is added to the store snapshot, using the existing optimistic pattern.
    - Mutations: `createTodo`, `updateTodo`, `moveTodo` (status, due date, week, position), `completeTodo`, `reopenTodo` and `deleteTodo`.
    - The client checks caps to disable "Add" early, but the server is authoritative.
+   - Writes to the same todo are queued one after another. The store remembers the last server-confirmed version of each todo; a failed write falls back to that version with any still-queued later changes re-applied, and a successful write does not overwrite a newer pending change.
+   - Complete and move send the browser's local day (`dateKey`). The server uses it for `completedOn` only when it is a real date within one day of the server's UTC today; otherwise it uses its own day.
+   - Ordering: after a drag or "Move to..." the client computes the target column's full order and calls `reorderTodosAction(ids)` (at most 60 ids, deduplicated). One transaction sets `position = index` for exactly those ids owned by the user, so integer positions never collide.
+   - Older history: the Done section has a "Load older" button that calls `listDoneTodosAction({ before, limit })` (default the 30-day cutoff, 30 per page, max 50), ordered by `completedOn` desc then id, with a keyset cursor. Results are merged into the store, deduplicated by id.
+10. **Backups.**
+   - The backup todo schema reuses the todos contract checks: real calendar dates, a Monday `weekOf`, and a due date required for recurrence.
+   - A restored `generatedFromId` is kept only when it points to the user's own todo (already in the database or restored in the same import); otherwise it is cleared, so a crafted backup cannot block another user's series.
+   - Editing a todo validates only newly added habit links; existing links, even to archived habits, may stay.
 
 ## Risks / Trade-offs
 

@@ -50,6 +50,14 @@ The system MUST NOT allow a user to have more than 50 open (not done) todos. The
 - **WHEN** the user has 50 open todos and moves a done todo back to todo or doing
 - **THEN** the move is rejected with the same limit message
 
+#### Scenario: Reopening frees its next occurrence's slot
+- **WHEN** the user has 50 open todos, one of which is the open next occurrence of a done recurring todo, and reopens that done todo
+- **THEN** the reopen is allowed, because the open next occurrence is removed
+
+#### Scenario: Concurrent creates at 49
+- **WHEN** two creates for the same user arrive at the same time with 49 open todos
+- **THEN** exactly one is saved and the other is told the limit is reached
+
 #### Scenario: Completing frees a slot
 - **WHEN** the user completes one of 50 open non-recurring todos and then creates a new todo
 - **THEN** the new todo is saved
@@ -112,6 +120,10 @@ The system SHALL support recurrence: daily, weekly on chosen weekdays, or monthl
 - **WHEN** the user reopens a completed recurring occurrence whose generated next occurrence is still open
 - **THEN** the generated occurrence is removed, so the series has one open occurrence
 
+#### Scenario: Complete an already-done occurrence
+- **WHEN** the user deletes the generated next occurrence and then moves the already-done occurrence to Done again
+- **THEN** no new occurrence is created
+
 ### Requirement: Turn a recurring todo into a habit
 The system SHALL offer "Turn into habit" on a recurring todo. It opens habit creation pre-filled from the todo. On successful creation the source todo is removed. The existing active-habit cap still applies.
 
@@ -141,6 +153,10 @@ The system SHALL show, on each identity's card in the identity Progress view, th
 - **WHEN** two completed todos are linked to identity "a runner"
 - **THEN** the "I am a runner" progress card shows "2 todos done" and its vote total is unchanged
 
+#### Scenario: Todos done long ago still count
+- **WHEN** a todo linked to "a runner" was completed more than 30 days ago
+- **THEN** it is still included in "todos done"
+
 ### Requirement: List view
 The system SHALL provide a List view on /todos that groups open todos in this order:
 1. Favourites
@@ -149,11 +165,15 @@ The system SHALL provide a List view on /todos that groups open todos in this or
 4. Upcoming
 5. No date
 
-Completed todos SHALL be available in a separate Done section.
+Completed todos SHALL be available in a separate Done section. Todos completed more than 30 days ago SHALL be reachable through a "Load older" control.
 
 #### Scenario: Favourite overdue todo
 - **WHEN** a todo is both a favourite and overdue
 - **THEN** it is shown once, in Favourites, marked as overdue
+
+#### Scenario: Load older done todos
+- **WHEN** the user has done todos older than 30 days and chooses "Load older"
+- **THEN** the next page of older done todos appears in the Done section, newest first, without duplicates
 
 ### Requirement: Board view
 The system SHALL provide a Board view with To do, Doing and Done columns. Moving a card between columns SHALL change its status.
@@ -161,6 +181,10 @@ The system SHALL provide a Board view with To do, Doing and Done columns. Moving
 #### Scenario: Move to Doing
 - **WHEN** the user moves a card from To do to Doing
 - **THEN** the todo's status is saved as doing
+
+#### Scenario: Drop above the first card
+- **WHEN** a column holds a, b, c and the user drops c above a
+- **THEN** the saved order is c, a, b
 
 ### Requirement: Week view
 The system SHALL provide a Week view of the current Monday-Sunday week with one column per day and a "This week" lane for allocated undated todos. Moving a card to a day SHALL set its due date to that day.
@@ -186,3 +210,7 @@ The system SHALL include todos, with their habit and identity links, in backup e
 #### Scenario: Round trip
 - **WHEN** the user exports a backup and imports it into an empty account
 - **THEN** the todos, statuses, due dates, recurrence and links match the original
+
+#### Scenario: Invalid todo dates in a backup
+- **WHEN** a backup todo has an impossible date, a `weekOf` that is not a Monday, or recurrence without a due date
+- **THEN** the import is rejected as invalid
