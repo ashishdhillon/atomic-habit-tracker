@@ -27,4 +27,11 @@ describe("todos tap targets", () => {
     // Then
     expect(trigger).toMatch(/min-height:\s*44px/);
   });
+
+  it("makes each Move to menu choice at least 44px tall", () => {
+    // Given / When: the menu item rule
+    const item = rule("dnd/MoveMenu.module.css", ".item");
+    // Then
+    expect(item).toMatch(/min-height:\s*44px/);
+  });
 });
