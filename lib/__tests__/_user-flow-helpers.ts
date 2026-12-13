@@ -87,6 +87,7 @@ export function installUserFlowMocks() {
   vi.mocked(saveWeeklyReviewAction).mockImplementation(async (weekStartKey, answers) => ({
     weekStartKey,
     ...answers,
+    createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }));
   vi.mocked(createJournalEntryAction).mockImplementation(async (entry) => ({

@@ -33,7 +33,7 @@ export interface FoodSourceCounts {
   journalEntries: number;
   /** Habit check-ins that carry a journal note today. */
   habitJournals: number;
-  /** Weekly reviews saved/updated today. */
+  /** Weekly reviews first saved on this day (see `reviewFoodDayKey`). */
   weeklyReviews: number;
   /** Todos marked done today (reopening one clears its completion day). */
   todosCompleted: number;
@@ -49,4 +49,15 @@ export function earnedFoodFrom(counts: FoodSourceCounts): number {
   const reflections = counts.journalEntries + counts.habitJournals + counts.weeklyReviews;
   const todoFood = Math.min(counts.todosCompleted * FOOD_PER_TODO, MAX_TODO_FOOD_PER_DAY);
   return counts.habitsCompleted * FOOD_PER_HABIT + reflections * FOOD_PER_JOURNAL + todoFood;
+}
+
+/**
+ * The one day a weekly review earns food on: the UTC calendar date it was first
+ * saved (`createdAt`). Weekly reviews carry no day of their own, so fixing them
+ * to a single day means the same review can never be counted on yesterday,
+ * today and tomorrow, and editing it later never earns food again. The browser
+ * and the server both use this rule, so the food shown matches what feeding accepts.
+ */
+export function reviewFoodDayKey(createdAtIso: string): string {
+  return new Date(createdAtIso).toISOString().slice(0, 10);
 }

@@ -47,15 +47,13 @@ async function countCompletedHabitsToday(userId: string, dateKey: string, db: Db
 }
 
 /**
- * The inclusive local-day window [start, end) that contains `now`, used to count
- * activities (like weekly reviews) that are stamped by `updatedAt` rather than a
- * YYYY-MM-DD dateKey.
+ * The UTC window [start, end) of one YYYY-MM-DD day. Weekly reviews have no day
+ * of their own, so each earns food only on the UTC date it was first saved
+ * (`reviewFoodDayKey`), and this window finds exactly those reviews.
  */
-function localDayWindow(now: number): { start: Date; end: Date } {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
+function utcDayWindow(dateKey: string): { start: Date; end: Date } {
+  const start = new Date(`${dateKey}T00:00:00.000Z`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   return { start, end };
 }
 
@@ -68,19 +66,19 @@ function localDayWindow(now: number): { start: Date; end: Date } {
 export async function countEarnedFoodToday(
   userId: string,
   dateKey: string,
-  now: number,
   db: DbClient = defaultDb,
 ): Promise<number> {
   validateDatabaseUrl();
-  const { start, end } = localDayWindow(now);
+  // Every source is counted for the same day the feed is checked against.
+  const { start, end } = utcDayWindow(dateKey);
 
   const [habitsCompleted, journalEntries, habitJournals, weeklyReviews, todosCompleted] = await Promise.all([
     countCompletedHabitsToday(userId, dateKey, db),
     db.journalEntry.count({ where: { userId, dateKey } }),
     // A habit check-in counts as journalling only when it actually carries a note.
     db.habitCheckIn.count({ where: { userId, dateKey, journal: { not: null } } }),
-    // Weekly reviews have no dateKey, so we count those saved within today's window.
-    db.weeklyReview.count({ where: { userId, updatedAt: { gte: start, lt: end } } }),
+    // Weekly reviews have no dateKey: each counts once, on the UTC day it was first saved.
+    db.weeklyReview.count({ where: { userId, createdAt: { gte: start, lt: end } } }),
     // Todos finished today. Reopening a todo clears completedOn, so its food is withdrawn.
     db.todo.count({ where: { userId, status: "done", completedOn: dateKey } }),
   ]);

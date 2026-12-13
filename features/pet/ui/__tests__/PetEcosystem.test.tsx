@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, within, render, renderHook, screen, waitFor } 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StoreContextProvider } from "@/components/StoreProvider";
-import { testHabit, testStoreContext, testTodo } from "@/lib/test/fixtures";
+import { testHabit, testStoreContext, testTodo, testWeeklyReview } from "@/lib/test/fixtures";
 import { todayKey } from "@/lib/helpers";
 import type { Pet } from "@/lib/types";
 
@@ -109,6 +109,27 @@ describe("PetEcosystem", () => {
     renderEcosystem(store);
 
     // Then only today's two completed todos fund food (one unit each)
+    expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  it("earns weekly-review food only on the day the review was first saved, like the server", () => {
+    // Given three reviews edited just now: two first saved today, one first saved long ago
+    const now = new Date().toISOString();
+    const store = testStoreContext({
+      habits: [],
+      weeklyReviews: [
+        testWeeklyReview({ weekStartKey: "2030-01-14", createdAt: `${todayKey()}T12:00:00.000Z`, updatedAt: now }),
+        testWeeklyReview({ weekStartKey: "2030-01-07", createdAt: `${todayKey()}T00:30:00.000Z`, updatedAt: now }),
+        testWeeklyReview({ weekStartKey: "2029-12-31", createdAt: "2000-01-01T12:00:00.000Z", updatedAt: now }),
+      ],
+      pets: [makePet({ satiety: 0 })],
+      petFeedsUsedToday: 0,
+    });
+
+    // When the ecosystem renders
+    renderEcosystem(store);
+
+    // Then only the reviews first saved today earn food; editing never earns it again
     expect(screen.getByText("2")).toBeTruthy();
   });
   it("shows the pet's age and lifetime feeds", () => {

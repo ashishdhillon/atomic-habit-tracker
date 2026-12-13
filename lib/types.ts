@@ -159,6 +159,8 @@ export interface WeeklyReviewAnswers {
 
 export interface WeeklyReview extends WeeklyReviewAnswers {
   weekStartKey: string;
+  /** When the review was first saved; it earns pet food on that UTC day only. */
+  createdAt: string;
   updatedAt: string;
 }
 

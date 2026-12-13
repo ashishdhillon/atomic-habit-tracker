@@ -206,12 +206,13 @@ export function useReflectionSlice(
 
   const setWeeklyReview = useCallback((weekStartKey: string, answers: WeeklyReviewAnswers) => {
     setWeeklyReviewState(answers);
-    const optimisticReview: WeeklyReview = {
-      weekStartKey,
-      ...answers,
-      updatedAt: new Date().toISOString(),
-    };
-    setWeeklyReviews((current) => upsertReview(current, optimisticReview));
+    const now = new Date().toISOString();
+    setWeeklyReviews((current) => {
+      // Editing keeps the first-saved time, so an edit never earns pet food again.
+      const createdAt = current.find((review) => review.weekStartKey === weekStartKey)?.createdAt ?? now;
+      const optimisticReview: WeeklyReview = { weekStartKey, ...answers, createdAt, updatedAt: now };
+      return upsertReview(current, optimisticReview);
+    });
 
     clientLogger.info("Saving weekly review", {
       event: "store.weekly-review.save",

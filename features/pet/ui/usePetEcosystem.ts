@@ -7,7 +7,7 @@ import { todayKey } from "@/lib/helpers";
 import { useNow } from "@/lib/hooks/useNow";
 import type { CheckIn, Pet } from "@/lib/types";
 
-import { buildPetView, earnedFoodFrom, MAX_ALIVE_PETS, type PetRecord, type PetView, type TemperamentId } from "..";
+import { buildPetView, earnedFoodFrom, MAX_ALIVE_PETS, reviewFoodDayKey, type PetRecord, type PetView, type TemperamentId } from "..";
 
 /**
  * Convert a serialised store `Pet` (ISO-string timestamps) into the engine's
@@ -43,10 +43,6 @@ function hasJournalNote(entry: boolean | CheckIn | undefined): boolean {
   return typeof entry === "object" && entry !== null && Boolean(entry.journal && entry.journal.trim());
 }
 
-/** Do two timestamps fall on the same local calendar day? */
-function isSameLocalDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
 
 export interface PetEcosystemState {
   alive: PetView[];
@@ -61,7 +57,7 @@ export interface PetEcosystemState {
  * Derive the live ecosystem from the store: every pet simulated to "now", split
  * into living and passed-away, plus today's shared food pool. Food is earned
  * from real habit completions and reflection (journal entries, check-in notes,
- * weekly reviews saved today) and spent by feeding.
+ * weekly reviews first saved today, by UTC date) and spent by feeding.
  */
 export function usePetEcosystem(): PetEcosystemState {
   const store = useStoreContext();
@@ -74,13 +70,12 @@ export function usePetEcosystem(): PetEcosystemState {
   );
 
   const today = todayKey();
-  const nowDate = new Date(now);
   const earnedFood = earnedFoodFrom({
     habitsCompleted: store.habits.filter((habit) => isDoneToday(habit.history[today])).length,
     habitJournals: store.habits.filter((habit) => hasJournalNote(habit.history[today])).length,
     journalEntries: store.journal.filter((entry) => entry.date === today).length,
-    weeklyReviews: store.weeklyReviews.filter((review) => isSameLocalDay(new Date(review.updatedAt), nowDate))
-      .length,
+    // Same rule as the server: a review earns food only on the day it was first saved.
+    weeklyReviews: store.weeklyReviews.filter((review) => reviewFoodDayKey(review.createdAt) === today).length,
     // Reopening clears completedOn, so a reopened todo stops counting straight away.
     todosCompleted: store.todos.filter((todo) => todo.status === "done" && todo.completedOn === today).length,
   });

@@ -153,7 +153,7 @@ export async function feedPet(
   const vitals = simulatePet(vitalsFromRow(resolved), tuningFor(resolved.temperament), now);
 
   const used = await countFeedsUsedToday(userId, dateKey, db);
-  const earned = await countEarnedFoodToday(userId, dateKey, now, db);
+  const earned = await countEarnedFoodToday(userId, dateKey, db);
   const available = Math.max(0, earned - used);
   const capacity = satietyCapacity(vitals.satiety);
   const effective = Math.min(amount, available, capacity);

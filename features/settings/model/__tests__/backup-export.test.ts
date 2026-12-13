@@ -49,6 +49,7 @@ function makeSnapshot(): StoreSnapshot {
         smallestFix: "Sleep earlier",
         identityVote: "reader",
         identities: [],
+        createdAt: "2026-06-07T00:00:00.000Z",
         updatedAt: "2026-06-07T00:00:00.000Z",
       },
     ],

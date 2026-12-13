@@ -59,6 +59,8 @@ function makeDb(opts: {
   habitJournals?: number;
   journalEntries?: number;
   weeklyReviews?: number;
+  /** When set, the review table holds reviews first saved at these times and filters by `createdAt`. */
+  reviewCreatedAt?: Date[];
   todosCompleted?: number;
   aliveCount?: number;
   bornThisMonth?: number;
@@ -87,7 +89,14 @@ function makeDb(opts: {
     }),
   };
   const journalEntry = { count: vi.fn(async () => opts.journalEntries ?? 0) };
-  const weeklyReview = { count: vi.fn(async () => opts.weeklyReviews ?? 0) };
+  const weeklyReview = {
+    count: vi.fn(async ({ where }: { where: { createdAt?: { gte: Date; lt: Date } } }) => {
+      if (!opts.reviewCreatedAt) return opts.weeklyReviews ?? 0;
+      const range = where.createdAt;
+      if (!range) return opts.reviewCreatedAt.length;
+      return opts.reviewCreatedAt.filter((at) => at >= range.gte && at < range.lt).length;
+    }),
+  };
   const todo = { count: vi.fn(async () => opts.todosCompleted ?? 0) };
   return { pet, petFeedLog, habitCheckIn, journalEntry, weeklyReview, todo } as never;
 }
@@ -147,7 +156,7 @@ describe("pet repository", () => {
     // Then habits are worth FOOD_PER_HABIT and each reflection worth one extra.
     it("totals habits (x3) plus journalling (x1 each)", async () => {
       const db = makeDb({ completedHabits: 1, journalEntries: 1, habitJournals: 1, weeklyReviews: 1 });
-      const total = await countEarnedFoodToday("user_1", DAY, NOW, db);
+      const total = await countEarnedFoodToday("user_1", DAY, db);
       expect(total).toBe(FOOD_PER_HABIT + 3);
     });
 
@@ -156,12 +165,25 @@ describe("pet repository", () => {
     // Then todos add only the daily cap of 3, counted from today's done todos for this user.
     it("adds capped todo food counted from todos done today", async () => {
       const db = makeDb({ completedHabits: 1, todosCompleted: 5 });
-      const total = await countEarnedFoodToday("user_1", DAY, NOW, db);
+      const total = await countEarnedFoodToday("user_1", DAY, db);
       expect(total).toBe(FOOD_PER_HABIT + 3);
       expect((db as never as { todo: { count: ReturnType<typeof vi.fn> } }).todo.count).toHaveBeenCalledWith({
         where: { userId: "user_1", status: "done", completedOn: DAY },
       });
-    });  });
+    });
+
+    // Given one weekly review first saved late on 1 Jan (UTC),
+    // When food is checked for each day the user's "today" could be,
+    // Then the review earns food on exactly one of them, so it can feed only once.
+    it("counts a weekly review on exactly one of the possible user days", async () => {
+      const db = makeDb({ reviewCreatedAt: [new Date("2030-01-01T23:30:00.000Z")] });
+      const days = ["2029-12-31", "2030-01-01", "2030-01-02"];
+      const earned = [];
+      for (const day of days) earned.push(await countEarnedFoodToday("user_1", day, db));
+      expect(earned).toEqual([0, 1, 0]);
+      expect(earned.reduce((sum, food) => sum + food, 0)).toBe(1);
+    });
+  });
 
   describe("feedPet — shared food pool", () => {
     // SCENARIO: the user does not complete any habit and does not journal.

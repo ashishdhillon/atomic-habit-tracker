@@ -11,6 +11,7 @@ function makeReview(weekStartKey: string, patch: Partial<WeeklyReview> = {}): We
     smallestFix: `Fix for ${weekStartKey}`,
     identityVote: `Vote for ${weekStartKey}`,
     identities: [],
+    createdAt: `${weekStartKey}T00:00:00.000Z`,
     updatedAt: `${weekStartKey}T00:00:00.000Z`,
     ...patch,
   };

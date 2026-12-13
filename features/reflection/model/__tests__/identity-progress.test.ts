@@ -10,7 +10,7 @@ function habit(id: string, identity: string, doneDays: string[] = []): Habit {
 }
 
 function review(weekStartKey: string, identities: string[]): WeeklyReview {
-  return { weekStartKey, wentWell: "", smallestFix: "", identityVote: "", identities, updatedAt: "" };
+  return { weekStartKey, wentWell: "", smallestFix: "", identityVote: "", identities, createdAt: "", updatedAt: "" };
 }
 
 describe("identityOptions", () => {

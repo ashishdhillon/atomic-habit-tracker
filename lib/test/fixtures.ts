@@ -102,6 +102,7 @@ export function testWeeklyReviewAnswers(patch: Partial<WeeklyReviewAnswers> = {}
 export function testWeeklyReview(patch: Partial<WeeklyReview> = {}): WeeklyReview {
   return {
     weekStartKey: "2030-01-01",
+    createdAt: "2030-01-07T00:00:00.000Z",
     updatedAt: "2030-01-07T00:00:00.000Z",
     ...testWeeklyReviewAnswers(),
     ...patch,

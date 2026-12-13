@@ -161,6 +161,7 @@ describe("IdentityView", () => {
           smallestFix: "",
           identityVote: "Read every night",
           identities: ["a reader"],
+          createdAt: "",
           updatedAt: "",
         },
       ];
