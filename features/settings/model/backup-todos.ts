@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-import { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX, todoRecurrenceSchema } from "@/features/todos/contracts";
+import {
+  ESTIMATE_MAX_MINUTES,
+  NOTES_MAX,
+  TITLE_MAX,
+  refineRecurrenceNeedsDueDate,
+  todoDayKeySchema,
+  todoRecurrenceSchema,
+  todoWeekOfSchema,
+} from "@/features/todos/contracts";
 
 /**
  * The todo record inside a backup file.
@@ -13,7 +21,9 @@ import { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX, todoRecurrenceSchema } from
  */
 
 // A YYYY-MM-DD calendar key, matching the rest of the backup contract.
-const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date key.");
+// It reuses the todos contract, so impossible dates (Feb 30) are refused too,
+// and a week allocation must be a Monday, exactly as in the app.
+const dateKeySchema = todoDayKeySchema;
 
 export const backupTodoSchema = z.object({
   id: z.string().min(1).max(64),
@@ -22,7 +32,7 @@ export const backupTodoSchema = z.object({
   status: z.enum(["todo", "doing", "done"]).default("todo"),
   favorite: z.boolean().default(false),
   dueDate: dateKeySchema.nullable().default(null),
-  weekOf: dateKeySchema.nullable().default(null),
+  weekOf: todoWeekOfSchema.nullable().default(null),
   estimateMinutes: z.number().int().min(1).max(ESTIMATE_MAX_MINUTES).nullable().default(null),
   recurrence: todoRecurrenceSchema.nullable().default(null),
   completedOn: dateKeySchema.nullable().default(null),
@@ -31,6 +41,8 @@ export const backupTodoSchema = z.object({
   identities: z.array(z.string().trim().min(1).max(160)).max(20).default([]),
   position: z.number().int().min(0).default(0),
   createdAt: z.string().min(1),
-});
+})
+  // A recurring todo without a due date could never schedule its next occurrence.
+  .superRefine(refineRecurrenceNeedsDueDate);
 
 export type BackupTodo = z.infer<typeof backupTodoSchema>;

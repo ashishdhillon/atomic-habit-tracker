@@ -31,10 +31,13 @@ const titleSchema = z
 
 const notesSchema = z.string().trim().max(NOTES_MAX, `Keep notes to ${NOTES_MAX} characters or fewer.`);
 
-const dayKeySchema = z.string().refine(isValidDayKey, "Use a real YYYY-MM-DD date.");
+/** A real calendar date as YYYY-MM-DD (no Feb 30). Shared with the backup contract. */
+export const todoDayKeySchema = z.string().refine(isValidDayKey, "Use a real YYYY-MM-DD date.");
+const dayKeySchema = todoDayKeySchema;
 
 /** A week allocation is stored as the Monday that starts the week. */
-const weekOfSchema = dayKeySchema.refine(isMonday, "A week allocation must start on a Monday.");
+export const todoWeekOfSchema = dayKeySchema.refine(isMonday, "A week allocation must start on a Monday.");
+const weekOfSchema = todoWeekOfSchema;
 
 const estimateSchema = z
   .number()
@@ -60,6 +63,19 @@ const identityListSchema = z.array(z.string().trim().min(1).max(160)).max(20).tr
 
 const RECURRENCE_NEEDS_DUE_DATE = "A recurring todo needs a due date.";
 
+/**
+ * The "a recurring todo needs a due date" rule as a reusable refinement, so
+ * every schema that holds a whole todo (create, backup import) applies it the same way.
+ */
+export function refineRecurrenceNeedsDueDate(
+  todo: { recurrence?: unknown; dueDate?: string | null },
+  ctx: z.RefinementCtx,
+) {
+  if (todo.recurrence && !todo.dueDate) {
+    ctx.addIssue({ code: "custom", path: ["recurrence"], message: RECURRENCE_NEEDS_DUE_DATE });
+  }
+}
+
 export const todoCreateSchema = z
   .object({
     title: titleSchema,
@@ -74,11 +90,7 @@ export const todoCreateSchema = z
     habitIds: habitIdListSchema.default([]),
     identities: identityListSchema.default([]),
   })
-  .superRefine((todo, ctx) => {
-    if (todo.recurrence && !todo.dueDate) {
-      ctx.addIssue({ code: "custom", path: ["recurrence"], message: RECURRENCE_NEEDS_DUE_DATE });
-    }
-  });
+  .superRefine(refineRecurrenceNeedsDueDate);
 
 /**
  * An edit. Every field is optional; only the fields sent are changed.
