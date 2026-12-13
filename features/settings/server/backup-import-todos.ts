@@ -1,6 +1,7 @@
 import "server-only";
 
 import { capReason, isOpenStatus, type OpenTodoCounts } from "@/features/todos";
+import { lockUserTodos } from "@/features/todos/server";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 import type { BackupData, BackupTodo } from "../contracts";
@@ -24,6 +25,8 @@ export async function importTodos(tx: Tx, userId: string, data: BackupData, summ
 
   const ownedHabitIds = await loadOwnedHabitIds(tx, userId, data.todos);
 
+  // Hold the per-user todo lock so a save in another tab can't slip past the caps mid-import.
+  await lockUserTodos(tx, userId);
   // The account's open todos right now: id -> is it recurring?
   const openRows = await tx.todo.findMany({
     where: { userId, status: { not: "done" } },

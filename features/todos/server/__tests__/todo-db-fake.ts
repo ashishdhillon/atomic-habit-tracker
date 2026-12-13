@@ -138,6 +138,8 @@ export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRo
         habits.filter((habit) => where.id.in.includes(habit.id) && habit.userId === where.userId && habit.archivedAt === null),
       ),
     },
+    // The per-user advisory lock (a tagged-template raw query); a no-op here.
+    $executeRaw: vi.fn(async (..._args: unknown[]) => 0),
     $transaction: vi.fn(async <T>(fn: (tx: unknown) => Promise<T>) => fn(db)),
   };
   return db;

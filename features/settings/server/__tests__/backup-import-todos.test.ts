@@ -20,6 +20,8 @@ function makeDb({
   ownTodoIds = [] as string[],
 } = {}) {
   const tx = {
+    // The per-user todo lock taken before counting against the caps.
+    $executeRaw: vi.fn(async (..._args: unknown[]) => 0),
     habit: {
       findUnique: vi.fn(async () => null),
       // Only the user's habits are returned, filtered by the asked-for ids.
@@ -168,6 +170,19 @@ describe("mergeBackup todos", () => {
     // Then: refreshing t0 is fine, one new todo fills the 50th slot, the last is skipped
     expect(writtenIds(tx)).toEqual(["t0", "new1"]);
     expect(summary.skipped).toBe(1);
+  });
+
+  it("takes the user's todo lock before counting their open todos", async () => {
+    // Given: a backup with one open todo
+    const { db, tx } = makeDb();
+
+    // When
+    await mergeBackup("user_1", envelope({ todos: [backupTodo()] }), db as never);
+
+    // Then: the lock for user_1 runs before the open todos are counted
+    const [, lockedUser] = tx.$executeRaw.mock.calls[0] as [TemplateStringsArray, string];
+    expect(lockedUser).toBe("user_1");
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.todo.findMany.mock.invocationCallOrder[0]);
   });
 
   it("always imports done todos, even when the account is at the open cap", async () => {

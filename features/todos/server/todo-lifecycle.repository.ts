@@ -22,6 +22,7 @@ import { capReason } from "../model/todo-caps";
 import {
   findOwnedTodo,
   loadOpenCounts,
+  lockUserTodos,
   parseRecurrence,
   recurrenceData,
   toTodo,
@@ -147,6 +148,7 @@ export async function reopenTodo(
   validateDatabaseUrl();
 
   return db.$transaction(async (tx): Promise<ReopenTodoResult> => {
+    await lockUserTodos(tx, userId);
     const existing = await findOwnedTodo(tx, userId, todoId);
     if (!existing) return { ok: false, reason: "not_found" };
     return reopenInTx(tx, userId, existing, status);
@@ -172,6 +174,8 @@ export async function moveTodo(
   const fields: MoveFields = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
 
   return db.$transaction(async (tx): Promise<MoveTodoResult> => {
+    // A move out of Done counts against the open caps.
+    await lockUserTodos(tx, userId);
     const existing = await findOwnedTodo(tx, userId, todoId);
     if (!existing) return { ok: false, reason: "not_found" };
 

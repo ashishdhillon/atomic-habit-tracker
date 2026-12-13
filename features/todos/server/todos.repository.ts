@@ -23,6 +23,7 @@ import { capReason, isOpenStatus } from "../model/todo-caps";
 import {
   findOwnedTodo,
   loadOpenCounts,
+  lockUserTodos,
   ownsAllHabits,
   parseRecurrence,
   recurrenceData,
@@ -66,6 +67,7 @@ export async function createTodo(userId: string, input: TodoCreateInput, db: DbC
 
   // Count and insert in one transaction so two quick creates can't both slip under the cap.
   return db.$transaction(async (tx): Promise<CreateTodoResult> => {
+    await lockUserTodos(tx, userId);
     const counts = await loadOpenCounts(tx, userId);
     const reason = capReason(counts, { open: true, recurring });
     if (reason) {
@@ -110,6 +112,8 @@ export async function updateTodo(
   const data = todoUpdateSchema.parse(patch);
 
   return db.$transaction(async (tx): Promise<UpdateTodoResult> => {
+    // An edit can make a todo recurring, which takes a recurring slot.
+    await lockUserTodos(tx, userId);
     const existing = await findOwnedTodo(tx, userId, todoId);
     if (!existing) return { ok: false, reason: "not_found" };
 

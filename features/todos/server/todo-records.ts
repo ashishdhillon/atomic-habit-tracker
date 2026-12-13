@@ -77,6 +77,17 @@ export async function findOwnedTodo(tx: Tx, userId: string, todoId: string): Pro
   return tx.todo.findFirst({ where: { id: todoId, userId }, include: todoInclude });
 }
 
+/**
+ * Take a per-user lock for the rest of the transaction, before counting todos
+ * against the caps. Without it two saves arriving at the same moment could
+ * both see 49 open todos and both add one, ending at 51. Postgres releases the
+ * lock automatically when the transaction commits or rolls back, and other
+ * users are never blocked.
+ */
+export async function lockUserTodos(tx: Tx, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+}
+
 /** Count the user's open todos (and recurring ones) inside the current transaction. */
 export async function loadOpenCounts(tx: Tx, userId: string): Promise<OpenTodoCounts & { maxPosition: number }> {
   const rows = await tx.todo.findMany({
