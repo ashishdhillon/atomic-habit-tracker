@@ -42,6 +42,22 @@ describe("Section hub tabs", () => {
     expect(within(nav).getByRole("link", { name: "Analytics" }).getAttribute("href")).toBe("/analytics");
     expect(within(nav).getByRole("link", { name: "Hall of Fame" }).getAttribute("aria-current")).toBe("page");
   });
+
+  it("includes Identity as the third Insights tab and marks it current on /identity", () => {
+    // Given: the user is on the Identity page
+    usePathnameMock.mockReturnValue("/identity");
+
+    // When: the Insights tab row renders
+    render(<InsightsTabs />);
+
+    // Then: the tabs are Analytics, Hall of Fame, Identity in order, with Identity current
+    const nav = screen.getByRole("navigation", { name: "Insights sections" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Analytics", "Hall of Fame", "Identity"]);
+    expect(within(nav).getByRole("link", { name: "Identity" }).getAttribute("href")).toBe("/identity");
+    expect(within(nav).getByRole("link", { name: "Identity" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Analytics" }).hasAttribute("aria-current")).toBe(false);
+  });
 });
 
 describe("Hub redirects", () => {

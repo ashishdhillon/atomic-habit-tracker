@@ -26,13 +26,14 @@ The app is implemented with Next.js 16.2, React 19, TypeScript, Tailwind CSS 4, 
 | `/journal` | Journal |
 | `/review` | Weekly review (identity step is a multi-select of habit identities) |
 | `/hall-of-fame` | 66-day habit formation review |
+| `/todos` | Todos — one-off and repeating tasks linked to habits and identities, in List, Board and Week views |
 | `/pet` | Pet Ecosystem — adopt, feed, and evolve procedural pixel pets by completing habits |
 | `/identity` | Identity statement and vote ledger; Progress tab per identity (habits, 8-week votes, linked reviews) |
 | `/settings` | Account, appearance, and data controls |
 | `/reflect` | Reflect hub — redirects to `/journal` (tabs: Journal \| Weekly review) |
 | `/insights` | Insights hub — redirects to `/analytics` (tabs: Analytics \| Hall of Fame) |
 
-Navigation (ADR-0003): a 240px sidebar on desktop (≥1024px) with Today, Habits, Reflect, Insights, Pet, Settings and a "New habit" button; below 1024px a top bar (section title, New habit, avatar → Settings) plus a fixed bottom tab bar (Today, Habits, Reflect, Insights, Pet). Identity is linked from Settings. Keyboard shortcuts use **Alt+Shift**+key: T, H, N, R, I, P, `,` (plus J, W, A, F for individual pages); they are ignored while typing in a field. Nav code lives in `components/nav/` (`nav-items.ts` is the single source of truth for items and shortcuts).
+Navigation (ADR-0003): a 240px sidebar on desktop (≥1024px) with Today, Habits, Todos, Reflect, Insights, Pet, Settings and a "New habit" button; below 1024px a top bar (section title, New habit, avatar → Settings) plus a fixed bottom tab bar (Today, Habits, Reflect, Insights, Pet). Identity is the third Insights tab (Analytics | Hall of Fame | Identity) and is also linked from Settings. Keyboard shortcuts use **Alt+Shift**+key: T, H, N, D (Todos), R, I, P, `,` (plus J, W, A, F for individual pages); they are ignored while typing in a field. Nav code lives in `components/nav/` (`nav-items.ts` is the single source of truth for items and shortcuts).
 
 ## Quick Start With Docker
 
@@ -355,7 +356,7 @@ The styling layer is intentionally modular. There is **no monolithic global styl
 
 Rules that make raising a pet meaningful:
 
-- **Feed power.** Completing a habit grants **3 feeds**; every reflective act — a Journal entry, a habit journal note, or a saved Weekly Review — grants **1** (`features/pet/model/food.ts`, `earnedFoodFrom`).
+- **Feed power.** Completing a habit grants **3 feeds**; every reflective act — a Journal entry, a habit journal note, or a saved Weekly Review — grants **1**; each todo completed today grants **1**, capped at **3 a day** (reopening withdraws it) (`features/pet/model/food.ts`, `earnedFoodFrom`).
 - **Survival.** Decay is gentle: **one feed per day keeps any pet alive** (even the hungriest temperament). Neglect empties satiety, then drains health over ~4 days to permanent death.
 - **Shared daily pool.** `availableFood = earnedToday − feedsUsedToday`, spent across all pets via the feed stepper.
 - **Caps.** At most **3 alive pets** at once, and only **one adoption per calendar month** — but **releasing a pet immediately frees that month's slot**, so a delete-then-adopt works instantly.
@@ -376,7 +377,7 @@ See `.agents/skills/atomic-habit-css-conventions/SKILL.md` and `.agents/skills/a
 - Design tokens live in `app/styles/tokens.css`; component classes live in `app/styles/components.css`; everything is re-imported by `app/globals.css`.
 - Component-level and page-level styles are co-located CSS Modules; the design system follows SOLID + GRASP principles documented in `.agents/skills/atomic-habit-workflow/SKILL.md`.
 - Auth pages (`/login`, `/register`) redirect already-authenticated users to the main app flow.
-- **Data backup & restore.** Settings → Data offers a full account export and import. Export downloads an authoritative, versioned JSON envelope built server-side from the database at `GET /api/v1/export` (`features/settings/model/backup-export.ts`). Import merges a previously exported file: it validates against `features/settings/model/backup-envelope.ts`, then upserts every record by id / natural key inside one transaction via `mergeBackup` (`features/settings/server/backup-import.ts`) — additive only, never deleting existing data, and idempotent on re-import. Pets are exported for portability but intentionally **not** imported (the ecosystem is procedural, mortal, and adoption-capped). The flow runs through `importDataAction` (`features/settings/actions.ts`).
+- **Data backup & restore.** Settings → Data offers a full account export and import. Export downloads an authoritative, versioned JSON envelope built server-side from the database at `GET /api/v1/export` (`features/settings/model/backup-export.ts`). Import merges a previously exported file: it validates against `features/settings/model/backup-envelope.ts`, then upserts every record by id / natural key inside one transaction via `mergeBackup` (`features/settings/server/backup-import.ts`) — additive only, never deleting existing data, and idempotent on re-import. Pets are exported for portability but intentionally **not** imported (the ecosystem is procedural, mortal, and adoption-capped). Todos (with their habit and identity links) are exported in full and imported by id; links to habits the account doesn't own are dropped, and open todos past the 50-open / 10-recurring caps are skipped and counted (done todos are never capped). Older backups without a `todos` block still import. The flow runs through `importDataAction` (`features/settings/actions.ts`).
 - **Active-habit cap.** A user may have at most **3 active habits** at once. "Active" means not archived (`archivedAt == null`) and not inducted into the Hall of Fame (no `FormationVerdict` with `decision = formed`). The rule is enforced server-side as the source of truth: `createHabit` (`features/habits/server/habits.repository.ts`) counts active habits via `countActiveHabits` and returns a discriminated `{ ok: false, reason: "cap" }` result (mirrored by `createHabitAction` and a 409 from `POST /api/v1/habits`). The client mirrors it through the shared predicate in `features/habits/model/habit-cap.ts` (`MAX_ACTIVE_HABITS`, `activeHabitCount`, `remainingHabitSlots`): the new-habit page disables submission and explains the cap, and the optimistic store rolls back with a Toast on refusal. Inducted habits stay trackable but free a slot; existing over-cap data is grandfathered (never force-archived).
 - The active OpenSpec changes are `max-3-active-habits` and `fix-helptip-mobile-overflow`.
 - Provider choices and deployment notes are in `docs/architecture/backend-auth-mobile.md`.

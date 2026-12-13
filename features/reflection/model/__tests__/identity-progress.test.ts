@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { testTodo } from "@/lib/test/fixtures";
 import type { Habit, WeeklyReview } from "@/lib/types";
 
 import { buildIdentityProgress, identityOptions } from "../identity-progress";
@@ -9,7 +10,7 @@ function habit(id: string, identity: string, doneDays: string[] = []): Habit {
 }
 
 function review(weekStartKey: string, identities: string[]): WeeklyReview {
-  return { weekStartKey, wentWell: "", smallestFix: "", identityVote: "", identities, updatedAt: "" };
+  return { weekStartKey, wentWell: "", smallestFix: "", identityVote: "", identities, createdAt: "", updatedAt: "" };
 }
 
 describe("identityOptions", () => {
@@ -82,5 +83,84 @@ describe("buildIdentityProgress", () => {
     // Given / When: no habits and a review with no identities
     // Then: there is nothing to track
     expect(buildIdentityProgress([], [review("2030-03-25", [])], today)).toEqual([]);
+  });
+});
+
+describe("identity progress: todos done", () => {
+  const today = "2030-03-31";
+
+  it("counts done todos linked to each identity, matching labels after trimming", () => {
+    // Given: a runner habit with 2 votes, two done runner todos (one padded), an open one, and a done reader todo
+    const todos = [
+      testTodo({ id: "t1", status: "done", identities: ["a runner"] }),
+      testTodo({ id: "t2", status: "done", identities: [" a runner "] }),
+      testTodo({ id: "t3", status: "doing", identities: ["a runner"] }),
+      testTodo({ id: "t4", status: "done", identities: ["a reader"] }),
+    ];
+
+    // When: progress is built with the todos
+    const progress = buildIdentityProgress([habit("r", "a runner", ["2030-03-30", "2030-03-31"])], [], today, 8, todos);
+
+    // Then: the runner shows 2 todos done and its votes stay at 2; the todo-only reader still gets a card
+    expect(progress.find((item) => item.identity === "a runner")).toMatchObject({ todosDone: 2, totalVotes: 2 });
+    expect(progress.find((item) => item.identity === "a reader")).toMatchObject({ todosDone: 1, totalVotes: 0 });
+  });
+
+  it("is zero when no todos are passed, leaving votes unchanged", () => {
+    // Given: a habit with one vote and no todos
+    // When: progress is built without todos
+    const [progress] = buildIdentityProgress([habit("r", "a runner", ["2030-03-31"])], [], today);
+
+    // Then: nothing is counted as done and the vote is still one
+    expect(progress).toMatchObject({ todosDone: 0, totalVotes: 1 });
+  });
+
+  it("counts a todo once even if it lists the same identity twice", () => {
+    // Given: a done todo that repeats a label (once padded)
+    const todos = [testTodo({ status: "done", identities: ["a runner", "a runner "] })];
+
+    // When
+    const [progress] = buildIdentityProgress([habit("r", "a runner")], [], today, 8, todos);
+
+    // Then
+    expect(progress.todosDone).toBe(1);
+  });
+});
+
+describe("identity progress: done todos that are not loaded", () => {
+  const today = "2030-03-31";
+
+  it("adds the server's counts of unloaded todos to the loaded done todos", () => {
+    // Given: one loaded done runner todo, and 5 unloaded runner todos counted by the server
+    const todos = [testTodo({ status: "done", completedOn: "2030-03-20", identities: ["a runner"] })];
+
+    // When
+    const progress = buildIdentityProgress([habit("r", "a runner")], [], today, 8, todos, { "a runner": 5 });
+
+    // Then: the runner shows all 6, so the total does not shrink as old todos fall out of the window
+    expect(progress[0]).toMatchObject({ identity: "a runner", todosDone: 6 });
+  });
+
+  it("shows an identity that only appears on unloaded todos", () => {
+    // Given: no habits and no loaded todos for "a writer", but 3 unloaded done todos
+    // When
+    const progress = buildIdentityProgress([], [], today, 8, [], { "a writer": 3 });
+
+    // Then: the writer still gets a card with its 3 todos
+    expect(progress).toEqual([expect.objectContaining({ identity: "a writer", todosDone: 3, totalVotes: 0 })]);
+  });
+
+  it("counts a loaded old todo itself, so reopening it lowers the total", () => {
+    // Given: an old done todo brought in by "Load older" (the store took it off the counts)
+    const old = testTodo({ status: "done", completedOn: "2030-02-10", identities: ["a runner"] });
+    const counts = { "a runner": 2 };
+    const before = buildIdentityProgress([habit("r", "a runner")], [], today, 8, [old], counts)[0].todosDone;
+
+    // When: it is reopened
+    const after = buildIdentityProgress([habit("r", "a runner")], [], today, 8, [{ ...old, status: "todo", completedOn: null }], counts)[0]
+      .todosDone;
+
+    // Then: the total drops by one
+    expect([before, after]).toEqual([3, 2]);
   });
 });

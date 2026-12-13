@@ -84,6 +84,23 @@ export function buildBackup(snapshot: StoreSnapshot, now: Date = new Date()): Ba
       })),
       preferences: { ...snapshot.preferences },
       pets: pets.map((pet) => ({ ...pet })),
+      todos: (snapshot.todos ?? []).map((todo) => ({
+        id: todo.id,
+        title: todo.title,
+        notes: todo.notes,
+        status: todo.status,
+        favorite: todo.favorite,
+        dueDate: todo.dueDate,
+        weekOf: todo.weekOf,
+        estimateMinutes: todo.estimateMinutes,
+        recurrence: todo.recurrence,
+        completedOn: todo.completedOn,
+        generatedFromId: todo.generatedFromId,
+        habitIds: todo.habitIds,
+        identities: todo.identities,
+        position: todo.position,
+        createdAt: todo.createdAt,
+      })),
     },
   };
 }

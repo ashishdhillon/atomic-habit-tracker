@@ -9,6 +9,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { todayKey } from "@/lib/helpers";
 import { clientLogger } from "@/lib/logger-client";
 import { optimistic, type ShowToast } from "@/lib/store/optimistic";
 import type { Pet, PetDraft, StoreSnapshot, StoreState } from "@/lib/types";
@@ -19,9 +20,10 @@ import { feedVitals, simulatePet, tuningFor } from "./model/simulation";
 
 export type PetSlice = Pick<StoreState, "pets" | "petFeedsUsedToday" | "adoptPet" | "feedPet" | "buryPet" | "deletePet">;
 
-export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsedToday">, showToast: ShowToast): PetSlice {
+export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsedByDay">, showToast: ShowToast): PetSlice {
   const [pets, setPets] = useState<Pet[]>(snapshot.pets ?? []);
-  const [petFeedsUsedToday, setPetFeedsUsedToday] = useState<number>(snapshot.petFeedsUsedToday ?? 0);
+  // Feeds already spent on the browser's own day, the same day feeding is checked against.
+  const [petFeedsUsedToday, setPetFeedsUsedToday] = useState<number>(() => snapshot.petFeedsUsedByDay?.[todayKey()] ?? 0);
 
   /**
    * Optimistically remove a pet from the grid, restoring it when the server
@@ -147,7 +149,7 @@ export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsed
             setPetFeedsUsedToday(prevFeeds);
           };
         },
-        action: () => feedPetAction(petId, amount),
+        action: () => feedPetAction(petId, amount, todayKey()),
         isRefused: (result) => !result.ok,
         onRefused: (result) => {
           if (result.ok) {

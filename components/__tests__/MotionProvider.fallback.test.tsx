@@ -73,4 +73,7 @@ describe.each<ChunkMode>(["fail", "pending"])("MotionProvider when the animation
     // Then: the dialog and its backdrop are gone
     await waitFor(() => expect(screen.queryByTestId("modal")).toBeNull());
   });
-});
+  // Each test re-imports the provider and UI after vi.resetModules(), which is
+  // slow when the full suite runs in parallel; the default 5 s timeout made
+  // the pre-push gate flaky (and a timed-out render leaked into the next test).
+}, 20_000);

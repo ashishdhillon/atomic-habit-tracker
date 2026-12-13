@@ -7,18 +7,31 @@ import { useId, useMemo } from "react";
 import { buttonClassName, Card, EmptyState } from "@/components/ui";
 import { identityClaim } from "@/features/habits";
 import { fmt, todayKey } from "@/lib/helpers";
-import type { Habit, WeeklyReview } from "@/lib/types";
+import type { Habit, Todo, WeeklyReview } from "@/lib/types";
 
-import { buildIdentityProgress, type IdentityProgress as Progress } from "../../model/identity-progress";
+import {
+  buildIdentityProgress,
+  type IdentityProgress as Progress,
+  type OlderTodoCounts,
+} from "../../model/identity-progress";
 import styles from "./IdentityProgress.module.css";
 
 interface IdentityProgressProps {
   habits: Habit[];
   reviews: WeeklyReview[];
+  /** All todos; only completed ones linked to an identity are counted. */
+  todos?: readonly Todo[];
+  /** Done todos not loaded on the client, counted per identity by the server. */
+  olderTodos?: OlderTodoCounts;
   streak: (habit: Habit) => number;
 }
 
+// A stable empty list, so the memo below doesn't recompute on every render.
+const EMPTY_TODOS: readonly Todo[] = [];
+const NO_OLDER_TODOS: OlderTodoCounts = {};
+
 const votesLabel = (votes: number) => `${votes} ${votes === 1 ? "vote" : "votes"}`;
+const todosDoneLabel = (count: number) => `${count} ${count === 1 ? "todo" : "todos"} done`;
 
 /** One identity's card: its habits, the 8-week vote trend, and linked reviews. */
 function IdentityCard({ item, streak }: { item: Progress; streak: (habit: Habit) => number }) {
@@ -31,9 +44,13 @@ function IdentityCard({ item, streak }: { item: Progress; streak: (habit: Habit)
         <h2 id={headingId} className={styles.title}>
           {identityClaim(item.identity)}
         </h2>
-        <p className={styles.total}>
-          <strong>{item.totalVotes}</strong> {item.totalVotes === 1 ? "vote" : "votes"}
-        </p>
+        <div className={styles.stats}>
+          <p className={styles.total}>
+            <strong>{item.totalVotes}</strong> {item.totalVotes === 1 ? "vote" : "votes"}
+          </p>
+          {/* Todos done are shown beside, never added to, the identity's votes. */}
+          <p className={styles.muted}>{todosDoneLabel(item.todosDone)}</p>
+        </div>
       </div>
 
       <div className={styles.block}>
@@ -111,8 +128,11 @@ function IdentityCard({ item, streak }: { item: Progress; streak: (habit: Habit)
  * trend over the last 8 weeks, and the weekly reviews that selected it, so
  * identity development can be reviewed over time.
  */
-export function IdentityProgress({ habits, reviews, streak }: IdentityProgressProps) {
-  const progress = useMemo(() => buildIdentityProgress(habits, reviews, todayKey()), [habits, reviews]);
+export function IdentityProgress({ habits, reviews, todos = EMPTY_TODOS, olderTodos = NO_OLDER_TODOS, streak }: IdentityProgressProps) {
+  const progress = useMemo(
+    () => buildIdentityProgress(habits, reviews, todayKey(), 8, todos, olderTodos),
+    [habits, reviews, todos, olderTodos],
+  );
 
   if (progress.length === 0) {
     return (

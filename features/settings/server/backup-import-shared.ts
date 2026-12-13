@@ -24,9 +24,13 @@ export interface ImportSummary {
   weeklyReviews: number;
   lessons: number;
   formationVerdicts: number;
+  todos: number;
   identity: boolean;
   preferences: boolean;
-  /** Records skipped because they collided with another user or referenced a missing parent. */
+  /**
+   * Records skipped because they collided with another user, referenced a
+   * missing parent, or (for todos) would go past the open-todo caps.
+   */
   skipped: number;
 }
 
@@ -40,6 +44,7 @@ export function emptySummary(): ImportSummary {
     weeklyReviews: 0,
     lessons: 0,
     formationVerdicts: 0,
+    todos: 0,
     identity: false,
     preferences: false,
     skipped: 0,

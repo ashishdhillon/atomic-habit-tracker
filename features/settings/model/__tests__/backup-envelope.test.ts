@@ -30,6 +30,8 @@ describe("backup envelope contract", () => {
       expect(result.data.data.habits).toEqual([]);
       expect(result.data.data.journal).toEqual([]);
       expect(result.data.data.completedLessons).toEqual([]);
+      // A backup made before todos existed still parses, with no todos.
+      expect(result.data.data.todos).toEqual([]);
     }
   });
 
@@ -123,5 +125,30 @@ describe("backup envelope contract", () => {
     );
     // Then it is refused
     expect(result.success).toBe(false);
+  });
+
+  it("validates todos, filling defaults, and rejects a todo with a bad status", () => {
+    // Given: a minimal todo row and one with an unknown status
+    const good = backupEnvelopeSchema.safeParse(
+      makeEnvelope({ data: { todos: [{ id: "t1", title: "Water plants", createdAt: "2030-01-01" }] } }),
+    );
+    const bad = backupEnvelopeSchema.safeParse(
+      makeEnvelope({ data: { todos: [{ id: "t1", title: "Water plants", status: "later", createdAt: "2030-01-01" }] } }),
+    );
+
+    // Then: the good row gets safe defaults and the bad one fails the file
+    expect(good.success).toBe(true);
+    if (good.success) {
+      expect(good.data.data.todos[0]).toMatchObject({
+        status: "todo",
+        favorite: false,
+        dueDate: null,
+        recurrence: null,
+        habitIds: [],
+        identities: [],
+        position: 0,
+      });
+    }
+    expect(bad.success).toBe(false);
   });
 });

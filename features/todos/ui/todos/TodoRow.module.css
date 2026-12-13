@@ -1,0 +1,62 @@
+/* TodoRow — a list row: tick box, title + facts, action buttons. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+
+/* A 44px tap area around the 20px tick box. The negative margins (12px on
+   each side = (44 - 20) / 2) keep the box exactly where it was drawn before. */
+.checkHit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: calc(var(--space-1) - 12px) -12px -12px;
+  cursor: pointer;
+}
+
+.check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.done .title {
+  color: var(--text-subtle);
+  text-decoration: line-through;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.starOn {
+  fill: var(--primary);
+  color: var(--primary);
+}

@@ -6,4 +6,4 @@
  * server actions behind `@/features/reflection/actions`.
  */
 
-export {};
+export { identityOptions } from "./model/identity-progress";

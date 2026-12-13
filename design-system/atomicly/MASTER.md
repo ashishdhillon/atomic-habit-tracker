@@ -55,7 +55,7 @@ Springs for tactile (check toggle, tap). Stagger lists 40–60ms. Always honour 
 (render final state). Animate transform/opacity only.
 
 ## Layout & navigation
-- Desktop (≥1024): left sidebar 240px — Today, Habits, Reflect, Insights, Pet, Settings (+ Identity in Settings/Habits header).
+- Desktop (≥1024): left sidebar 240px — Today, Habits, Reflect, Insights, Pet, Settings (Identity is a tab of the Insights hub).
 - Mobile (<1024): top bar (title + primary action) + bottom tab bar (5 items: Today, Habits, Reflect, Insights, Pet); Settings via avatar/top bar.
 - Reflect = tabs [Journal | Weekly review]; Insights = tabs [Analytics | Hall of Fame]. Old routes redirect / remain deep-linkable.
 

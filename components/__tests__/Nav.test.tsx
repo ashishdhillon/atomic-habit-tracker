@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe("Nav — information architecture", () => {
-  it("lists the six ADR-0003 destinations in the sidebar", () => {
+  it("lists the six ADR-0003 destinations plus Todos in the sidebar", () => {
     // Given/When: the nav renders
     render(<Nav user={ALICE} />);
 
@@ -82,8 +82,8 @@ describe("Nav — information architecture", () => {
     const hrefs = within(sidebarNav())
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/", "/habits", "/journal", "/analytics", "/pet", "/settings"]);
-    for (const name of ["Today", "Habits", "Reflect", "Insights", "Pet", "Settings"]) {
+    expect(hrefs).toEqual(["/", "/habits", "/todos", "/journal", "/analytics", "/pet", "/settings"]);
+    for (const name of ["Today", "Habits", "Todos", "Reflect", "Insights", "Pet", "Settings"]) {
       expect(within(sidebarNav()).getByRole("link", { name: new RegExp(`^${name}`) })).toBeTruthy();
     }
     // And: the retired groups/labels are gone
@@ -104,7 +104,7 @@ describe("Nav — information architecture", () => {
     // Given/When: the nav renders
     render(<Nav user={ALICE} />);
 
-    // Then: the bottom bar has Today, Habits, Reflect, Insights, Pet
+    // Then: the bottom bar has Today, Habits, Reflect, Insights, Pet (Todos is sidebar-only)
     const names = within(tabBar())
       .getAllByRole("link")
       .map((link) => link.textContent);
@@ -143,22 +143,34 @@ describe("Nav — active section", () => {
     expect(currentLabels(sidebarNav())).toEqual([expected]);
   });
 
-  it("treats Identity as part of Settings", () => {
-    // Given: the user is on the Identity page (reached from Settings)
+  it("marks Todos current in the sidebar only (it has no bottom tab)", () => {
+    // Given: the user is on the Todos page
+    usePathnameMock.mockReturnValue("/todos");
+
+    // When: the nav renders
+    render(<Nav user={ALICE} />);
+
+    // Then: Todos is current in the sidebar and no bottom tab is
+    expect(currentLabels(sidebarNav())).toEqual(["Todos"]);
+    const tabCurrent = within(tabBar())
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(tabCurrent).toHaveLength(0);
+  });
+
+  it("treats Identity as part of Insights", () => {
+    // Given: the user is on the Identity page (a tab of the Insights hub)
     usePathnameMock.mockReturnValue("/identity");
 
     // When: the nav renders
     render(<Nav user={ALICE} />);
 
-    // Then: Settings is current in the sidebar and no bottom tab is
-    expect(currentLabels(sidebarNav())).toEqual(["Settings"]);
-    const tabCurrent = within(tabBar())
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-    expect(tabCurrent).toHaveLength(0);
-    // And: the mobile avatar link (→ Settings) is marked current instead
+    // Then: Insights is current in both the sidebar and the bottom tab bar
+    expect(currentLabels(sidebarNav())).toEqual(["Insights"]);
+    expect(within(tabBar()).getByRole("link", { name: /Insights/, current: "page" })).toBeTruthy();
+    // And: the mobile avatar link (→ Settings) is not marked current
     const banner = screen.getByRole("banner");
-    expect(within(banner).getByRole("link", { name: "Settings", current: "page" })).toBeTruthy();
+    expect(within(banner).queryByRole("link", { name: "Settings", current: "page" })).toBeNull();
   });
 });
 
@@ -180,6 +192,17 @@ describe("Nav — mobile top bar", () => {
     expect(banner.hasAttribute("data-top-obstruction")).toBe(true);
   });
 
+  it("offers an always-visible Todos link, since Todos has no bottom tab", () => {
+    // Given: a phone-sized user on the Today page (the sidebar is hidden there)
+    usePathnameMock.mockReturnValue("/");
+
+    // When: the nav renders
+    render(<Nav user={ALICE} />);
+
+    // Then: the top bar has a labelled Todos link that opens /todos
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByRole("link", { name: "Todos" }).getAttribute("href")).toBe("/todos");
+  });
   it("flags the bottom tab bar as a bottom obstruction for popovers", () => {
     // Given/When: the nav renders
     render(<Nav user={ALICE} />);
@@ -258,7 +281,7 @@ function pressShortcut(key: string, target: Window | HTMLElement = window) {
 }
 
 describe("Nav — keyboard shortcuts", () => {
-  it("maps Alt+Shift section keys to the new IA (T, H, N, R, I, P, comma)", () => {
+  it("maps Alt+Shift section keys to the new IA (T, H, N, D, R, I, P, comma)", () => {
     // Given: the nav is listening for shortcuts
     render(<Nav user={ALICE} />);
 
@@ -266,6 +289,7 @@ describe("Nav — keyboard shortcuts", () => {
       ["t", "/"],
       ["h", "/habits"],
       ["n", "/habits/new"],
+      ["d", "/todos"],
       ["r", "/journal"],
       ["i", "/analytics"],
       ["p", "/pet"],

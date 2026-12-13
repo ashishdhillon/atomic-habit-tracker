@@ -5,10 +5,12 @@ import type {
   JournalEntry,
   StoreSnapshot,
   StoreState,
+  Todo,
   UserPreferences,
   WeeklyReview,
   WeeklyReviewAnswers,
 } from "@/lib/types";
+import { todayKey } from "@/lib/helpers";
 import type { AuthUserRecord } from "@/lib/repositories/users";
 
 export function testSessionUser(patch: Partial<{ id: string; name: string | null; email: string | null; image: string | null }> = {}) {
@@ -100,6 +102,7 @@ export function testWeeklyReviewAnswers(patch: Partial<WeeklyReviewAnswers> = {}
 export function testWeeklyReview(patch: Partial<WeeklyReview> = {}): WeeklyReview {
   return {
     weekStartKey: "2030-01-01",
+    createdAt: "2030-01-07T00:00:00.000Z",
     updatedAt: "2030-01-07T00:00:00.000Z",
     ...testWeeklyReviewAnswers(),
     ...patch,
@@ -125,6 +128,28 @@ export function testFormationVerdict(patch: Partial<FormationVerdict> = {}): For
   };
 }
 
+export function testTodo(patch: Partial<Todo> = {}): Todo {
+  return {
+    id: "todo_1",
+    title: "Lay out running kit",
+    notes: "",
+    status: "todo",
+    favorite: false,
+    dueDate: null,
+    weekOf: null,
+    estimateMinutes: null,
+    recurrence: null,
+    completedOn: null,
+    generatedFromId: null,
+    habitIds: [],
+    identities: [],
+    position: 0,
+    createdAt: "2030-01-01T00:00:00.000Z",
+    updatedAt: "2030-01-01T00:00:00.000Z",
+    ...patch,
+  };
+}
+
 export function testStoreSnapshot(patch: Partial<StoreSnapshot> = {}): StoreSnapshot {
   return {
     habits: [testHabit()],
@@ -136,7 +161,8 @@ export function testStoreSnapshot(patch: Partial<StoreSnapshot> = {}): StoreSnap
     formationVerdicts: [testFormationVerdict()],
     preferences: testPreferences(),
     pets: [],
-    petFeedsUsedToday: 0,
+    petFeedsUsedByDay: {},
+    todos: [],
     ...patch,
   };
 }
@@ -169,11 +195,24 @@ export function testStoreContext(patch: Partial<StoreState> = {}): StoreState {
     preferences: snapshot.preferences,
     setPreferences: async () => true,
     pets: snapshot.pets ?? [],
-    petFeedsUsedToday: snapshot.petFeedsUsedToday ?? 0,
+    petFeedsUsedToday: snapshot.petFeedsUsedByDay?.[todayKey()] ?? 0,
     adoptPet: async () => {},
     feedPet: async () => {},
     buryPet: async () => {},
     deletePet: async () => {},
+    todos: snapshot.todos ?? [],
+    olderTodoIdentityCounts: {},
+    todoHistoryStart: null,
+    hasMoreDoneTodos: false,
+    loadingOlderDoneTodos: false,
+    loadOlderDone: async () => {},
+    createTodo: async () => true,
+    updateTodo: async () => true,
+    moveTodo: async () => true,
+    placeTodo: async () => true,
+    completeTodo: async () => true,
+    reopenTodo: async () => true,
+    deleteTodo: async () => true,
     toast: null,
     showToast: () => {},
     streak: () => 0,

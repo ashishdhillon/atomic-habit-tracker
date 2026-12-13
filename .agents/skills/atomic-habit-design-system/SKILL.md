@@ -61,7 +61,7 @@ Reach for a primitive before writing markup. If a pattern repeats in two feature
 
 ## 4. Navigation and IA (`components/nav/`)
 
-- `nav-items.ts` is the single source of truth (`NAV_ITEMS`): **Today** `/` (T), **Habits** `/habits` (H), **Reflect** `/journal` (R; also active on `/review`), **Insights** `/analytics` (I; also active on `/hall-of-fame`), **Pet** `/pet` (P), **Settings** `/settings` (`,`; reached via the avatar, also active on `/identity`, not in the tab bar).
+- `nav-items.ts` is the single source of truth (`NAV_ITEMS`): **Today** `/` (T), **Habits** `/habits` (H), **Todos** `/todos` (D; sidebar only, not in the tab bar), **Reflect** `/journal` (R; also active on `/review`), **Insights** `/analytics` (I; also active on `/hall-of-fame` and `/identity`, which are its sibling tabs), **Pet** `/pet` (P), **Settings** `/settings` (`,`; reached via the avatar, not in the tab bar).
 - Extra page shortcuts: N → `/habits/new`, J → `/journal`, W → `/review`, A → `/analytics`, F → `/hall-of-fame`.
 - `useNavShortcuts.ts`: shortcuts require **Alt+Shift** (no Ctrl/Meta), match `event.code`, and are ignored in inputs, selects, textareas and contentEditable (WCAG 2.1.4).
 - Shell: `Sidebar.tsx` at ≥1024px; below that `MobileNav.tsx` renders the top bar (title, New habit, avatar) and the bottom tab bar. `components/Nav.tsx` is the entry used by `app/(root)/layout.tsx`.

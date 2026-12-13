@@ -97,6 +97,7 @@ function summaryMessage(summary: ImportSummary): string {
   const parts: string[] = [];
   if (summary.habits) parts.push(`${summary.habits} habit${summary.habits === 1 ? "" : "s"}`);
   if (summary.checkIns) parts.push(`${summary.checkIns} check-in${summary.checkIns === 1 ? "" : "s"}`);
+  if (summary.todos) parts.push(`${summary.todos} todo${summary.todos === 1 ? "" : "s"}`);
   if (summary.journal) parts.push(`${summary.journal} journal entr${summary.journal === 1 ? "y" : "ies"}`);
   if (parts.length === 0) return "Backup imported. Nothing new to restore.";
   return `Restored ${parts.join(", ")}.`;
@@ -108,6 +109,7 @@ function revalidateApp() {
   revalidatePath("/habits");
   revalidatePath("/analytics");
   revalidatePath("/journal");
+  revalidatePath("/todos");
   revalidatePath("/review");
   revalidatePath("/identity");
   revalidatePath("/hall-of-fame");

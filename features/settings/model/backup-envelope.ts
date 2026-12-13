@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { backupTodoSchema } from "./backup-todos";
+
 /**
  * Zod contracts for the Atomicly data backup envelope.
  *
@@ -140,6 +142,8 @@ export const backupDataSchema = z.object({
   formationVerdicts: z.array(formationVerdictSchema).default([]),
   preferences: preferencesSchema.optional(),
   pets: z.array(petSchema).default([]),
+  // Older backups predate todos, so a missing block means "no todos".
+  todos: z.array(backupTodoSchema).default([]),
 });
 
 /** The current backup schema version. Bump when the shape changes incompatibly. */
@@ -161,5 +165,6 @@ export const backupEnvelopeSchema = z.object({
 });
 
 export type BackupHabit = z.infer<typeof habitSchema>;
+export type { BackupTodo } from "./backup-todos";
 export type BackupData = z.infer<typeof backupDataSchema>;
 export type BackupEnvelope = z.infer<typeof backupEnvelopeSchema>;

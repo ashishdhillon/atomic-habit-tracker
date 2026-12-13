@@ -10,11 +10,12 @@ import "server-only";
  */
 
 import { listFormationVerdicts, listHabits } from "@/features/habits/server";
-import { countFeedsUsedToday, listPets } from "@/features/pet/server";
+import { countFeedsUsedByDay, listPets } from "@/features/pet/server";
 import { db as defaultDb } from "@/lib/db/client";
 import { validateDatabaseUrl } from "@/lib/db/config";
 import { todayKey } from "@/lib/helpers";
 import { logger, redactUserId } from "@/lib/logger";
+import { possibleUserDays } from "@/lib/server/user-day";
 import {
   getIdentity,
   getWeeklyReview,
@@ -23,6 +24,7 @@ import {
   listWeeklyReviews,
 } from "@/features/reflection/server";
 import { getPreferences } from "@/features/settings/server";
+import { countOlderDoneTodosByIdentity, doneHistoryStart, hasOlderDoneTodos, listTodos } from "@/features/todos/server";
 import type { StoreSnapshot } from "@/lib/types";
 
 type DbClient = typeof defaultDb;
@@ -39,11 +41,12 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
   validateDatabaseUrl();
 
   // The pet ecosystem decays in real time and is funded by today's habit
-  // completions, so we load it against "now" and today's date key.
+  // completions, so we load it against "now" and today's date key. Todos use
+  // the same day key to decide which recently completed todos to include.
   const now = Date.now();
   const petsDateKey = todayKey();
 
-  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedToday] = await Promise.all([
+  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedByDay, todos, olderTodoIdentityCounts, olderDoneTodos] = await Promise.all([
     listHabits(userId, db),
     listJournalEntries(userId, db),
     getIdentity(userId, db),
@@ -53,7 +56,13 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     listFormationVerdicts(userId, db),
     getPreferences(userId, db),
     listPets(userId, now, db),
-    countFeedsUsedToday(userId, petsDateKey, db),
+    // Feeds for every day the browser's "today" could be; the browser picks its own.
+    countFeedsUsedByDay(userId, possibleUserDays(), db),
+    // Open todos plus those completed in the last 30 days.
+    listTodos(userId, petsDateKey, db),
+    // Done todos older than that window, only as per-identity counts.
+    countOlderDoneTodosByIdentity(userId, petsDateKey, db),
+    hasOlderDoneTodos(userId, petsDateKey, db),
   ]);
 
   return {
@@ -66,6 +75,10 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     formationVerdicts,
     preferences,
     pets,
-    petFeedsUsedToday,
+    petFeedsUsedByDay,
+    todos,
+    olderTodoIdentityCounts,
+    todoHistoryStart: doneHistoryStart(petsDateKey),
+    hasOlderDoneTodos: olderDoneTodos,
   };
 }

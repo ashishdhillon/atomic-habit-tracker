@@ -1,0 +1,16 @@
+/* TodosView — page column; the board and week views need the wider content width. */
+.page {
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+}
+
+.capNote {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--warning);
+}
+
+.panel {
+  padding-top: var(--space-6);
+}

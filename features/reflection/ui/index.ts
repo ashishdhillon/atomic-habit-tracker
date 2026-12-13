@@ -6,5 +6,6 @@
  * CSS) so each route only bundles the view it imports, not the whole barrel.
  */
 export { IdentityView } from "./identity/IdentityView";
+export { IdentityPicker } from "./review/IdentityPicker";
 export { JournalView } from "./journal/JournalView";
 export { WeeklyReviewView } from "./review/WeeklyReviewView";

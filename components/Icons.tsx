@@ -9,6 +9,7 @@ import {
   Flame,
   LayoutList,
   LineChart,
+  ListTodo,
   Link as LinkIcon,
   Menu,
   NotebookPen,
@@ -40,6 +41,10 @@ export function IconToday(props: IconProps) {
 
 export function IconList(props: IconProps) {
   return <LayoutList {...iconDefaults} {...props} />;
+}
+
+export function IconTodos(props: IconProps) {
+  return <ListTodo {...iconDefaults} {...props} />;
 }
 
 export function IconPlus(props: IconProps) {

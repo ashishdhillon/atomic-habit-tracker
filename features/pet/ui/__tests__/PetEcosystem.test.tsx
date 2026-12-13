@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, within, render, renderHook, screen, waitFor } 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StoreContextProvider } from "@/components/StoreProvider";
-import { testHabit, testStoreContext } from "@/lib/test/fixtures";
+import { testHabit, testStoreContext, testTodo, testWeeklyReview } from "@/lib/test/fixtures";
 import { todayKey } from "@/lib/helpers";
 import type { Pet } from "@/lib/types";
 
@@ -91,6 +91,47 @@ describe("PetEcosystem", () => {
     expect((screen.getByRole("button", { name: "Feed" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("earns capped food from todos done today and drops it when one is reopened", () => {
+    // Given two todos done today, one done yesterday, and one reopened (completedOn cleared)
+    const store = testStoreContext({
+      habits: [],
+      todos: [
+        testTodo({ id: "t1", status: "done", completedOn: todayKey() }),
+        testTodo({ id: "t2", status: "done", completedOn: todayKey() }),
+        testTodo({ id: "t3", status: "done", completedOn: "2000-01-01" }),
+        testTodo({ id: "t4", status: "todo", completedOn: null }),
+      ],
+      pets: [makePet({ satiety: 0 })],
+      petFeedsUsedToday: 0,
+    });
+
+    // When the ecosystem renders
+    renderEcosystem(store);
+
+    // Then only today's two completed todos fund food (one unit each)
+    expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  it("earns weekly-review food only on the day the review was first saved, like the server", () => {
+    // Given three reviews edited just now: two first saved today, one first saved long ago
+    const now = new Date().toISOString();
+    const store = testStoreContext({
+      habits: [],
+      weeklyReviews: [
+        testWeeklyReview({ weekStartKey: "2030-01-14", createdAt: `${todayKey()}T12:00:00.000Z`, updatedAt: now }),
+        testWeeklyReview({ weekStartKey: "2030-01-07", createdAt: `${todayKey()}T00:30:00.000Z`, updatedAt: now }),
+        testWeeklyReview({ weekStartKey: "2029-12-31", createdAt: "2000-01-01T12:00:00.000Z", updatedAt: now }),
+      ],
+      pets: [makePet({ satiety: 0 })],
+      petFeedsUsedToday: 0,
+    });
+
+    // When the ecosystem renders
+    renderEcosystem(store);
+
+    // Then only the reviews first saved today earn food; editing never earns it again
+    expect(screen.getByText("2")).toBeTruthy();
+  });
   it("shows the pet's age and lifetime feeds", () => {
     // Given a freshly-hatched pet that has been fed twice
     const store = testStoreContext({
@@ -261,6 +302,8 @@ describe("PetEcosystem", () => {
     expect(screen.getByText("Complete a habit")).toBeTruthy();
     expect(screen.getByText("+3 food")).toBeTruthy();
     expect(screen.getByText("Save a weekly review")).toBeTruthy();
+    // And finishing a todo is listed with its daily cap
+    expect(screen.getByText("Finish a todo (up to 3 food a day)")).toBeTruthy();
   });
 
   it("reports each vital as an accessible meter", () => {

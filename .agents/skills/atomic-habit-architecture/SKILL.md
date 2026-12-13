@@ -18,15 +18,15 @@ app/
     layout.tsx     # Loads backend snapshot, wraps MotionProvider + StoreProvider + Nav
     page.tsx       # Today — thin; renders TodayView from @/features/habits/ui
     habits/        # /habits, /habits/new, /habits/[id]
-    analytics/  hall-of-fame/   # Insights hub (layout.tsx renders SectionTabs)
+    analytics/  hall-of-fame/  identity/   # Insights hub (layout.tsx renders SectionTabs)
     journal/    review/         # Reflect hub (layout.tsx renders SectionTabs)
-    pet/  identity/  settings/
+    pet/  settings/  todos/
   api/v1/          # REST API for mobile/external clients (habits, reflection, session, export)
   api/healthz/     # Public health endpoint for containers/Kubernetes probes
   api/auth/        # NextAuth handlers
   styles/          # Global CSS partials (tokens, base, typography, layout, components, animations, responsive)
 
-features/<name>/   # habits | stacks | reflection | settings | pet
+features/<name>/   # habits | stacks | reflection | settings | pet | todos
   index.ts         # Public pure-model barrel (client-safe; NEVER re-exports contracts)
   model/           # Pure domain logic — no React, Prisma, server/ or actions (ESLint-enforced)
   server/          # Prisma repositories (*.repository.ts) + mappers
@@ -81,14 +81,14 @@ k8s/local/         # Docker Desktop Kubernetes manifests
 2. **Reverse auth gate**: `/login` and `/register` are server components that call `auth()` from `@/auth`; if signed in, they redirect to `/` (or a validated `callbackUrl`).
 3. **Backend snapshot**: `app/(root)/layout.tsx` fetches the full user-scoped snapshot via `getStoreSnapshot(userId, todayKey())` (`lib/server/store-snapshot.ts`, a server-only composition root over each feature's `server` entry) and passes it to `StoreProvider`.
 4. **Optimistic cache**: `components/StoreProvider.tsx` + `lib/store/index.ts` maintain an in-memory optimistic store composed from per-feature slices (`features/<name>/store.ts`). Mutations go through `optimistic()` in `lib/store/optimistic.ts` (apply, call action, reconcile, or roll back + toast + log on failure). Overlapping writes are guarded by per-item ownership: check-in claims (`features/habits/store-check-ins.ts`), stack links rebuilt from confirmed server links plus still-pending request patches newer than each habit's confirmed request (`features/stacks/store.ts`) and per-field preference versions (`features/settings/store.ts`), so a slow response never overwrites a newer change.
-5. **Domain writes**: Habit mutations go through `features/habits/actions.ts`, stack mutations through `features/stacks/actions.ts`, journal/identity/review/lesson mutations through `features/reflection/actions.ts`, preferences and backup import through `features/settings/actions.ts`, and pet mutations through `features/pet/actions.ts`. Each calls user-scoped repository functions in `features/<name>/server/*.repository.ts` (`lib/repositories/users.ts` remains for auth only). See the import rules in § 1.
+5. **Domain writes**: Habit mutations go through `features/habits/actions.ts`, stack mutations through `features/stacks/actions.ts`, journal/identity/review/lesson mutations through `features/reflection/actions.ts`, preferences and backup import through `features/settings/actions.ts`, pet mutations through `features/pet/actions.ts`, and todo mutations through `features/todos/actions.ts`. Each calls user-scoped repository functions in `features/<name>/server/*.repository.ts` (`lib/repositories/users.ts` remains for auth only). See the import rules in § 1.
 6. **Mobile/API clients**: Use authenticated `/api/v1/` route handlers with stable `{ ok, data }` / `{ ok, error }` envelopes (see `app/api/v1/README.md`).
 7. **Appearance sync**: `components/AppearanceSync.tsx` applies backend `preferences.theme` and `preferences.accentHue` via `lib/appearance.ts`.
 8. **localStorage**: Only used for `atomicly:theme` and `atomicly:accent` (the retired `atomicly:theme-variant` key is read once and mapped to light/dark) — UI mirrors only, **never** source of truth for domain data.
 
 ## 3. Routes
 
-Navigation (`components/nav/nav-items.ts`): Today, Habits, Reflect (`/journal` + `/review` tabs), Insights (`/analytics` + `/hall-of-fame` tabs), Pet, and Settings via the avatar; Alt+Shift+key shortcuts. `/reflect` → `/journal` and `/insights` → `/analytics` redirect in `next.config.ts`. Page UI lives in the owning feature's `ui/` folder.
+Navigation (`components/nav/nav-items.ts`): Today, Habits, Todos (`/todos`, sidebar only), Reflect (`/journal` + `/review` tabs), Insights (`/analytics` + `/hall-of-fame` tabs), Pet, and Settings via the avatar; Alt+Shift+key shortcuts. `/reflect` → `/journal` and `/insights` → `/analytics` redirect in `next.config.ts`. Page UI lives in the owning feature's `ui/` folder.
 
 | Route | Screen |
 |---|---|
@@ -100,6 +100,7 @@ Navigation (`components/nav/nav-items.ts`): Today, Habits, Reflect (`/journal` +
 | `/journal` | Journal entries (`features/reflection/ui/journal/`) |
 | `/review` | Weekly review (`features/reflection/ui/review/`) with current review display/edit, top-five past summaries, paged archive; identity step multi-selects habit identities into `WeeklyReview.identities` |
 | `/hall-of-fame` | 66-day formation review (`features/habits/ui/insights/`) |
+| `/todos` | Todos (`features/todos/ui/`) — one-off and recurring tasks linked to habits and identities; List tab (Favourites / Overdue / Today / Upcoming / No date / Done), Board and Week tabs (dnd-kit, lazy-loaded via `next/dynamic`, with a "Move to..." menu fallback). Caps: 50 open, 10 open recurring (`features/todos/model/todo-caps.ts`, enforced in `todos.repository.ts`). Completing a todo earns pet food (+1, max 3/day) and counts as "todos done" on `/identity` Progress; a recurring todo can be turned into a habit (`/habits/new?fromTodo=<id>`) |
 | `/pet` | Pet Ecosystem (`features/pet/ui/`) — see `atomic-habit-pet-ecosystem` |
 | `/identity` | Overview tab: click-to-edit identity statement, core values, vote ledger; Progress tab: per-identity habits, 8-week vote trend and linked weekly reviews (`features/reflection/ui/identity/`, pure logic in `features/reflection/model/identity-progress.ts`) |
 | `/settings` | Account, appearance (light/dark + accent), preferences, and data controls (`features/settings/ui/`) |
@@ -139,6 +140,7 @@ A user may keep at most **3 active habits** (`MAX_ACTIVE_HABITS`). "Active" = no
 | `features/habits/model/schedule.ts` | Schedule parsing — see `atomic-habit-schedule-metrics` |
 | `features/stacks/model/stack.ts` / `stack-errors.ts` | Habit stack helpers — see `atomic-habit-habit-stacking` |
 | `features/pet/model/` / `features/pet/server/` | Procedural pet engine + persistence — see `atomic-habit-pet-ecosystem` |
+| `features/todos/` | Todos slice: `model/` (recurrence `nextDueDate`, caps, List/Board/Week grouping), `contracts.ts`, `actions.ts`, `server/` (todos + lifecycle + backup repositories; caps and the recurring successor are written in one transaction) |
 | `lib/animations.ts` | Shared Framer Motion presets — see `atomic-habit-ui-animation` |
 | `components/ui/` / `components/nav/` / `app/styles/tokens.css` | Design system primitives, navigation, tokens — see `atomic-habit-design-system` |
 | `eslint.config.mjs` | Feature-boundary, pure-model, `m`-only and `max-lines` rules |

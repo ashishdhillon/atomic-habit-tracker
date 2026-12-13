@@ -78,7 +78,8 @@ export interface StoreState {
   setHabits: (habits: Habit[]) => void;
   toggleHabit: (id: string, dateKey?: string, payload?: Partial<CheckIn> | null) => void;
   logCheckIn: (id: string, payload: Partial<CheckIn>, dateKey?: string) => void;
-  addHabit: (draft: HabitDraft) => void;
+  /** `fromTodoId`: the recurring todo this habit replaces; it is removed once the habit is saved. */
+  addHabit: (draft: HabitDraft, fromTodoId?: string) => void;
   updateHabit: (id: string, patch: Partial<Habit>) => void;
   applyStackMutation: (input: StackMutationInput) => Promise<void>;
   deleteHabit: (id: string) => void;
@@ -105,6 +106,38 @@ export interface StoreState {
   feedPet: (petId: string, amount: number) => Promise<void>;
   buryPet: (petId: string) => Promise<void>;
   deletePet: (petId: string) => Promise<void>;
+  /** The user's todos (open, plus recently done). */
+  todos: Todo[];
+  /**
+   * Done todos NOT loaded in `todos`, counted per identity label. Starts as the
+   * server's count of todos done before `todoHistoryStart`; each todo that
+   * "Load older" brings in is taken off, so no todo is counted twice.
+   */
+  olderTodoIdentityCounts: Record<string, number>;
+  /** Read-only: the first completion day the snapshot loaded, or null if unknown. */
+  todoHistoryStart: string | null;
+  /** True while older done todos may still be fetched with `loadOlderDone`. */
+  hasMoreDoneTodos: boolean;
+  /** True while a "Load older" request is in flight. */
+  loadingOlderDoneTodos: boolean;
+  /** Fetch the next page of older done todos and add them to `todos`. */
+  loadOlderDone: () => Promise<void>;
+  /**
+   * Todo mutations (optimistic, see `features/todos/store.ts`). Each resolves
+   * `true` once the server saved the change, `false` after a refusal or error
+   * (the change is rolled back and a toast explains why).
+   */
+  createTodo: (draft: TodoDraft) => Promise<boolean>;
+  updateTodo: (id: string, patch: TodoPatch) => Promise<boolean>;
+  moveTodo: (id: string, move: TodoMove) => Promise<boolean>;
+  /**
+   * Board/Week placement: apply `move` (or none when the card stayed in its
+   * column), then renumber the target column to `orderedIds`.
+   */
+  placeTodo: (id: string, move: TodoMove | null, orderedIds: string[]) => Promise<boolean>;
+  completeTodo: (id: string) => Promise<boolean>;
+  reopenTodo: (id: string, status?: "todo" | "doing") => Promise<boolean>;
+  deleteTodo: (id: string) => Promise<boolean>;
   toast: ToastState | null;
   showToast: (msg: string, sub?: string) => void;
   streak: (habit: Habit) => number;
@@ -126,6 +159,8 @@ export interface WeeklyReviewAnswers {
 
 export interface WeeklyReview extends WeeklyReviewAnswers {
   weekStartKey: string;
+  /** When the review was first saved; it earns pet food on that UTC day only. */
+  createdAt: string;
   updatedAt: string;
 }
 
@@ -176,6 +211,69 @@ export interface PetDraft {
   temperament: string;
 }
 
+/** Where a todo sits in its workflow. "done" todos carry a `completedOn` day key. */
+export type TodoStatus = "todo" | "doing" | "done";
+
+/**
+ * How a recurring todo (a "chore") repeats. Weekdays use JavaScript's
+ * numbering: 0 = Sunday ... 6 = Saturday. Monthly days past the end of a short
+ * month fall on that month's last day.
+ */
+export type TodoRecurrence =
+  | { kind: "daily" }
+  | { kind: "weekly"; weekdays: number[] }
+  | { kind: "monthly"; day: number };
+
+/**
+ * A personal todo. Dates are `YYYY-MM-DD` day keys; `weekOf` is the Monday of
+ * the week it is allocated to. Timestamps are ISO strings so the snapshot is
+ * JSON-serialisable across the server/client boundary.
+ */
+export interface Todo {
+  id: string;
+  title: string;
+  notes: string;
+  status: TodoStatus;
+  favorite: boolean;
+  dueDate: string | null;
+  weekOf: string | null;
+  estimateMinutes: number | null;
+  recurrence: TodoRecurrence | null;
+  completedOn: string | null;
+  /** The previous occurrence this one was generated from (recurring series only). */
+  generatedFromId: string | null;
+  habitIds: string[];
+  identities: string[];
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What the todo editor sends to create a todo (mirrors the create contract's input). */
+export interface TodoDraft {
+  title: string;
+  notes?: string;
+  status?: "todo" | "doing";
+  favorite?: boolean;
+  dueDate?: string | null;
+  weekOf?: string | null;
+  estimateMinutes?: number | null;
+  recurrence?: TodoRecurrence | null;
+  habitIds?: string[];
+  identities?: string[];
+}
+
+/** An edit: only the fields sent are changed. Status changes go through move/complete/reopen. */
+export type TodoPatch = Partial<Omit<TodoDraft, "status">>;
+
+/** A drag/drop or "Move to..." move: a new status, position, due date and/or week. */
+export interface TodoMove {
+  status?: TodoStatus;
+  position?: number;
+  dueDate?: string | null;
+  weekOf?: string | null;
+}
+
 export interface StoreSnapshot {
   habits: Habit[];
   journal: JournalEntry[];
@@ -186,6 +284,20 @@ export interface StoreSnapshot {
   formationVerdicts: FormationVerdict[];
   preferences: UserPreferences;
   pets?: Pet[];
-  /** Total feeds spent across the whole ecosystem today (shared food pool). */
-  petFeedsUsedToday?: number;
+  /**
+   * Feeds spent across the whole ecosystem per day (shared food pool), for
+   * each day the user's "today" could be. The browser reads its own day.
+   */
+  petFeedsUsedByDay?: Record<string, number>;
+  /** Open todos plus todos completed in the last 30 days. Optional so older backups still parse. */
+  todos?: Todo[];
+  /**
+   * Done todos completed before `todoHistoryStart`, counted per identity label,
+   * so identity totals stay all-time even though old todos are not loaded.
+   */
+  olderTodoIdentityCounts?: Record<string, number>;
+  /** The first completion day included in `todos`; older done todos are "history". */
+  todoHistoryStart?: string;
+  /** Whether any done todo is older than `todoHistoryStart` (more can be loaded). */
+  hasOlderDoneTodos?: boolean;
 }

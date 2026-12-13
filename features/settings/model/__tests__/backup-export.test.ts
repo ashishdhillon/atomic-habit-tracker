@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { backupEnvelopeSchema } from "../backup-envelope";
 import { buildBackup } from "../backup-export";
+import { testTodo } from "@/lib/test/fixtures";
 import type { StoreSnapshot } from "@/lib/types";
 
 /** A representative, fully-populated snapshot covering every backup block. */
@@ -48,6 +49,7 @@ function makeSnapshot(): StoreSnapshot {
         smallestFix: "Sleep earlier",
         identityVote: "reader",
         identities: [],
+        createdAt: "2026-06-07T00:00:00.000Z",
         updatedAt: "2026-06-07T00:00:00.000Z",
       },
     ],
@@ -81,7 +83,18 @@ function makeSnapshot(): StoreSnapshot {
         diedAt: null,
       },
     ],
-    petFeedsUsedToday: 0,
+    petFeedsUsedByDay: {},
+    todos: [
+      testTodo({
+        id: "t1",
+        title: "Water plants",
+        favorite: true,
+        dueDate: "2026-06-08",
+        recurrence: { kind: "weekly", weekdays: [1] },
+        habitIds: ["h1"],
+        identities: ["a gardener"],
+      }),
+    ],
   };
 }
 
@@ -110,6 +123,15 @@ describe("buildBackup", () => {
     expect(data.formationVerdicts).toHaveLength(1);
     expect(data.preferences?.theme).toBe("dark");
     expect(data.pets).toHaveLength(1);
+    expect(data.todos).toEqual([
+      expect.objectContaining({
+        id: "t1",
+        favorite: true,
+        recurrence: { kind: "weekly", weekdays: [1] },
+        habitIds: ["h1"],
+        identities: ["a gardener"],
+      }),
+    ]);
   });
 
   it("produces an envelope that passes the import contract (round-trip safe)", () => {
@@ -119,15 +141,17 @@ describe("buildBackup", () => {
     expect(backupEnvelopeSchema.safeParse(envelope).success).toBe(true);
   });
 
-  it("handles a snapshot with no pets or weekly reviews", () => {
-    // Given a snapshot missing the optional pet/weeklyReview blocks
+  it("handles a snapshot with no pets, weekly reviews or todos", () => {
+    // Given a snapshot missing the optional pet/weeklyReview/todo blocks
     const snapshot = makeSnapshot();
     delete snapshot.pets;
     delete snapshot.weeklyReviews;
+    delete snapshot.todos;
     // When we build the backup
     const envelope = buildBackup(snapshot);
     // Then those blocks become empty arrays rather than throwing
     expect(envelope.data.pets).toEqual([]);
     expect(envelope.data.weeklyReviews).toEqual([]);
+    expect(envelope.data.todos).toEqual([]);
   });
 });

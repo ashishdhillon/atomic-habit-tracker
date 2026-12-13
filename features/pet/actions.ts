@@ -9,8 +9,8 @@
 import { revalidatePath } from "next/cache";
 
 import { requireUserId } from "@/lib/auth/session";
-import { todayKey } from "@/lib/helpers";
 import { logger, redactUserId } from "@/lib/logger";
+import { userDayKey } from "@/lib/server/user-day";
 import type { PetDraft } from "@/lib/types";
 
 import { petAdoptSchema, petBurySchema, petDeleteSchema, petFeedSchema } from "./contracts";
@@ -39,13 +39,17 @@ export async function adoptPetAction(draft: PetDraft): Promise<AdoptResult> {
  * Feed a pet by `amount`, spending from today's shared food pool. Returns the
  * full result (including the clamped amount and whether the pet evolved) so the
  * UI can celebrate appropriately.
+ *
+ * `dateKey` is the browser's today (YYYY-MM-DD). Food earned from todos is
+ * booked on the browser's day, so the feed is checked against the same day
+ * (falling back to the server's day when the browser's is not believable).
  */
-export async function feedPetAction(petId: string, amount: number): Promise<FeedResult> {
+export async function feedPetAction(petId: string, amount: number, dateKey?: string): Promise<FeedResult> {
   const userId = await requireUserId();
   const input = petFeedSchema.parse({ petId, amount });
   log.info("Feeding pet", { event: "pet.fed", userId: redactUserId(userId), petId: input.petId, amount: input.amount });
 
-  const result = await feedPet(userId, input.petId, input.amount, todayKey(), Date.now());
+  const result = await feedPet(userId, input.petId, input.amount, userDayKey(dateKey), Date.now());
 
   revalidatePath("/pet");
   return result;

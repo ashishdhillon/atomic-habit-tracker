@@ -103,6 +103,8 @@ TRUNCATE
   "WeeklyReview",
   "LessonProgress",
   "FormationVerdict",
+  "TodoHabit",
+  "Todo",
   "Habit",
   "User"
 RESTART IDENTITY CASCADE;
@@ -371,6 +373,45 @@ async function main() {
       }
     }
 
+    // Sample todos (see features/todos): one of each kind the /todos page
+    // shows — a favourite, an overdue one, a weekly recurring one, a done one
+    // linked to a habit, and one allocated to next week. Well under the caps
+    // (50 open, 10 recurring). dateKey(n) is n days ago; a negative n is ahead.
+    {
+      const nextMonday = new Date();
+      nextMonday.setUTCDate(nextMonday.getUTCDate() + ((8 - nextMonday.getUTCDay()) % 7 || 7));
+      const nextWeekOf = nextMonday.toISOString().slice(0, 10);
+      const firstHabit = habits[0];
+      const sampleTodos = [
+        { title: "Book the dentist", favorite: true, dueDate: dateKey(-2) },
+        { title: "Renew the library card", dueDate: dateKey(3), identities: [pick(identities, 1)] },
+        {
+          title: "Water the plants",
+          dueDate: dateKey(-1),
+          recurrence: { kind: "weekly", weekdays: [6] },
+          estimateMinutes: 10,
+        },
+        {
+          title: "Buy running shoes",
+          status: "done",
+          completedOn: dateKey(1),
+          habitIds: firstHabit ? [firstHabit.id] : [],
+          identities: firstHabit ? [firstHabit.identity] : [],
+        },
+        { title: "Sort out the garage", status: "doing", weekOf: nextWeekOf, estimateMinutes: 90 },
+      ];
+      for (const [position, todo] of sampleTodos.entries()) {
+        const { habitIds = [], ...fields } = todo;
+        await db.todo.create({
+          data: {
+            userId: user.id,
+            position,
+            ...fields,
+            habits: { create: habitIds.map((habitId) => ({ habitId })) },
+          },
+        });
+      }
+    }
     console.log(`Demo user ready: ${email} / Atomicly1!`);
   }
 }

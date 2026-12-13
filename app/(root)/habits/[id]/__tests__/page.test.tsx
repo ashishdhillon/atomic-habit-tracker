@@ -37,6 +37,7 @@ const routerMock = vi.hoisted(() => ({
 
 const storeMock = vi.hoisted(() => ({
   habits: [] as Habit[],
+  todos: [],
   streak: vi.fn(() => 0),
   longestStreak: vi.fn(() => 0),
   completionRate: vi.fn(() => 0),

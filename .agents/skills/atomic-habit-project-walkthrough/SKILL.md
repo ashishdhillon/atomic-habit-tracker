@@ -52,7 +52,7 @@ For **all** local dev commands (DB lifecycle, seed/demo data, validation, kube o
 
 ## Routes (one-line summary)
 
-Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Reflect** (journal/review), **Insights** (analytics/hall of fame), **Pet**, **Settings** (settings/identity). Each has an Alt+Shift shortcut (T/H/R/I/P/,). Route `page.tsx` files are thin shells that render views from `@/features/<name>/ui`.
+Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Todos** (sidebar only), **Reflect** (journal/review), **Insights** (analytics/hall of fame/identity), **Pet**, **Settings**. Each has an Alt+Shift shortcut (T/H/D/R/I/P/,). Route `page.tsx` files are thin shells that render views from `@/features/<name>/ui`.
 
 | Route | Screen |
 |---|---|
@@ -64,8 +64,9 @@ Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Ref
 | `/journal` | Journal entries |
 | `/review` | Weekly review (current + archive) |
 | `/hall-of-fame` | 66-day formation review |
-| `/pet` | Pet Ecosystem — procedural Tamagotchi: adopt, feed (via habits/journalling), evolve |
-| `/identity` | Identity statement, core values, vote ledger; Progress tab per identity |
+| `/todos` | Todos — one-off and recurring tasks linked to habits/identities; List, Board and Week views (`features/todos/`) |
+| `/pet` | Pet Ecosystem — procedural Tamagotchi: adopt, feed (via habits/journalling/todos), evolve |
+| `/identity` | Identity statement, core values, vote ledger; Progress tab per identity (votes + todos done) |
 | `/settings` | Account, appearance, data controls |
 
 Full route descriptions and the data-flow diagram live in **`atomic-habit-architecture`**.

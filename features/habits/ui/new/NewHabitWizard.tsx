@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { HelpTip } from "@/components/HelpTip";
@@ -18,6 +18,7 @@ import { CAP_EXPLANATION, CapBanner } from "./CapBanner";
 import { LawsStep, ReviewStep } from "./FinishSteps";
 import { rankIdentities, visibleIdentities } from "./identity-suggestions";
 import { StepIndicator } from "./StepIndicator";
+import { prefillFromTodo } from "./todo-prefill";
 import styles from "./NewHabitWizard.module.css";
 
 const STEPS = [
@@ -39,10 +40,13 @@ type Errors = { name?: string; identity?: string };
  */
 export function NewHabitWizard() {
   const router = useRouter();
-  const { habits, formationVerdicts, addHabit } = useStoreContext();
+  const { habits, formationVerdicts, addHabit, todos } = useStoreContext();
+  // "Turn into habit" on a recurring todo opens /habits/new?fromTodo=<id>.
+  const searchParams = useSearchParams();
+  const [fromTodo] = useState(() => prefillFromTodo(todos ?? [], searchParams?.get("fromTodo") ?? null));
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("");
-  const [identity, setIdentity] = useState("");
+  const [name, setName] = useState(fromTodo?.name ?? "");
+  const [identity, setIdentity] = useState(fromTodo?.identity ?? "");
   const [cue, setCue] = useState("");
   const [location, setLocation] = useState("");
   const [preset, setPreset] = useState<Preset>("daily");
@@ -94,7 +98,7 @@ export function NewHabitWizard() {
     // The server enforces the cap too; blocking here avoids an optimistic
     // add followed by a rollback.
     if (atCap || !canCreate(answers)) return;
-    addHabit(buildHabitDraft(answers));
+    addHabit(buildHabitDraft(answers), fromTodo?.todoId);
     router.push("/habits");
   };
 
@@ -130,6 +134,12 @@ export function NewHabitWizard() {
       />
 
       {atCap ? <CapBanner /> : null}
+      {fromTodo ? (
+        <p className={styles.fromTodo} role="note">
+          Turning the todo &ldquo;{fromTodo.todoTitle}&rdquo; into a habit. The todo is removed once the habit is
+          created.
+        </p>
+      ) : null}
 
       <Card as="section" padding="lg" className={styles.card} aria-labelledby="wizard-step-title">
         <StepIndicator steps={[...STEPS]} current={step} />

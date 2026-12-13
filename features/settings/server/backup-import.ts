@@ -14,6 +14,7 @@ import {
   importPreferences,
   importWeeklyReviews,
 } from "./backup-import-reflection";
+import { importTodos } from "./backup-import-todos";
 import { emptySummary, type DbClient, type ImportSummary } from "./backup-import-shared";
 
 export type { ImportSummary } from "./backup-import-shared";
@@ -29,7 +30,8 @@ const log = logger.child({ module: "backup.import" });
  * The whole restore runs inside a single transaction: if any block fails the
  * account is left exactly as it was. Records that would collide with a different
  * user's data, or that reference a parent habit that doesn't exist, are skipped
- * (and counted) rather than aborting the import.
+ * (and counted) rather than aborting the import. Todos past the open-todo caps
+ * are skipped and counted the same way.
  *
  * Pets are intentionally NOT imported — the ecosystem is procedural, mortal, and
  * has adoption caps that a restore would violate, so the `pets` block is ignored.
@@ -55,6 +57,7 @@ export async function mergeBackup(
     userId: redactUserId(userId),
     habitCount: data.habits.length,
     journalCount: data.journal.length,
+    todoCount: data.todos.length,
   });
 
   const summary = await db.$transaction(async (tx) => {
@@ -67,6 +70,7 @@ export async function mergeBackup(
     await importWeeklyReviews(tx, userId, data, result);
     await importLessons(tx, userId, data, result);
     await importFormationVerdicts(tx, userId, data, result);
+    await importTodos(tx, userId, data, result);
 
     return result;
   });

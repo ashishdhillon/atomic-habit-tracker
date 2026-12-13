@@ -1,21 +1,27 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Habit } from "@/lib/types";
+import { testTodo } from "@/lib/test/fixtures";
+import type { Habit, Todo } from "@/lib/types";
 
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
+// The query string of /habits/new, e.g. "fromTodo=todo_1".
+const searchMock = vi.hoisted(() => ({ query: "" }));
+
 const storeMock = vi.hoisted(() => ({
   habits: [] as Habit[],
   formationVerdicts: [] as Array<{ habitId: string; formed: boolean }>,
   identity: { statement: "", values: [] as string[] },
+  todos: [] as Todo[],
   addHabit: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
+  useSearchParams: () => new URLSearchParams(searchMock.query),
 }));
 
 vi.mock("@/components/StoreProvider", () => ({
@@ -54,6 +60,8 @@ function completeWizard({ name, cue = "", identity }: { name: string; cue?: stri
 beforeEach(() => {
   storeMock.habits = [];
   storeMock.formationVerdicts = [];
+  storeMock.todos = [];
+  searchMock.query = "";
   storeMock.addHabit.mockClear();
   routerMock.push.mockClear();
 });
@@ -271,5 +279,48 @@ describe("NewHabitPage wizard", () => {
     render(<NewHabitPage />);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(within(heading).getByRole("button", { name: "How many habits can I have?" })).toBeTruthy();
+  });
+});
+
+describe("NewHabitPage from a todo", () => {
+  const todo = testTodo({
+    id: "todo_water",
+    title: "Water the plants",
+    identities: ["a gardener", "a carer"],
+    recurrence: { kind: "weekly", weekdays: [6] },
+  });
+
+  it("pre-fills the name and first identity, and passes the todo id when creating", () => {
+    // Given: the wizard opened from the todo's "Turn into habit" button
+    storeMock.todos = [todo];
+    searchMock.query = "fromTodo=todo_water";
+    render(<NewHabitPage />);
+
+    // Then: the note explains what will happen and the name is filled in
+    expect(screen.getByRole("note").textContent).toMatch(/Water the plants/);
+    expect((screen.getByPlaceholderText("read one page") as HTMLInputElement).value).toBe("Water the plants");
+
+    // And: the identity step already holds the todo's first identity
+    next();
+    expect((screen.getByPlaceholderText("a reader") as HTMLInputElement).value).toBe("a gardener");
+
+    // When: the user finishes and creates the habit
+    next();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create habit" }));
+
+    // Then: the store is told which todo the habit came from
+    expect(storeMock.addHabit).toHaveBeenCalledWith(expect.objectContaining({ name: "Water the plants" }), "todo_water");
+  });
+
+  it("starts blank when the todo id is unknown", () => {
+    // Given: a link to a todo that no longer exists
+    searchMock.query = "fromTodo=missing";
+    render(<NewHabitPage />);
+
+    // Then: nothing is pre-filled and no note is shown
+    expect(screen.queryByRole("note")).toBeNull();
+    expect((screen.getByPlaceholderText("read one page") as HTMLInputElement).value).toBe("");
   });
 });

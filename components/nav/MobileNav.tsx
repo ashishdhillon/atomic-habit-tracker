@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
+import { IconTodos } from "@/components/Icons";
 import { IconButton } from "@/components/ui";
 
 import { activeNavItem, initials, type NavItem } from "./nav-items";
@@ -11,7 +12,9 @@ import styles from "./MobileNav.module.css";
 
 /**
  * MobileTopBar — the fixed header below 1024px: current section title on
- * the left, "New habit" and an avatar that opens Settings on the right.
+ * the left, "Todos", "New habit" and an avatar that opens Settings on the right.
+ * Todos has no bottom tab (the bar already holds five sections) and the
+ * sidebar is hidden on small screens, so this icon is its mobile entry point.
  *
  * Marked `data-top-obstruction` so floating UI (HelpTip popovers) knows to
  * keep clear of it.
@@ -23,6 +26,7 @@ export function MobileTopBar({ pathname, user }: { pathname: string; user: NavUs
     <header className={styles.topBar} data-top-obstruction="">
       <span className={styles.title}>{section?.label ?? "Atomicly"}</span>
       <div className={styles.topActions}>
+        <IconButton href="/todos" aria-label="Todos" icon={<IconTodos size={22} />} />
         <IconButton href="/habits/new" aria-label="New habit" icon={<Plus size={22} />} />
         <Link
           href="/settings"

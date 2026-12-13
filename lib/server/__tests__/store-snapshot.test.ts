@@ -14,7 +14,7 @@ describe("store snapshot composition", () => {
     process.env.DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/atomicly";
   });
 
-  it("builds a store snapshot from all user-scoped reflection sources", async () => {
+  it("builds a store snapshot from all user-scoped reflection sources and todos", async () => {
     const db = {
       journalEntry: { findMany: vi.fn(async () => []) },
       identityProfile: { upsert: vi.fn(async () => ({ statement: "I show up", values: [] })) },
@@ -25,7 +25,38 @@ describe("store snapshot composition", () => {
       lessonProgress: { findMany: vi.fn(async () => [{ lessonId: 2 }]) },
       formationVerdict: { findMany: vi.fn(async () => []) },
       pet: { findMany: vi.fn(async () => []) },
-      petFeedLog: { aggregate: vi.fn(async () => ({ _sum: { amount: null } })) },
+      petFeedLog: {
+        groupBy: vi.fn(async () => [{ dateKey: "2030-01-01", _sum: { amount: 2 } }]),
+      },
+      todo: {
+        // An older done todo exists, so the page can offer "Load older".
+        findFirst: vi.fn(async () => ({ id: "todo_old" })),
+        findMany: vi.fn(async (args: { where: { completedOn?: { lt: string } } }) =>
+          // The older-history query (completed before the window) only needs identity labels.
+          args.where.completedOn?.lt
+            ? [{ identities: ["a runner"] }, { identities: ["a runner", "a reader"] }]
+            : [
+          {
+            id: "todo_1",
+            title: "Lay out running kit",
+            notes: "",
+            status: "todo",
+            favorite: false,
+            dueDate: null,
+            weekOf: null,
+            estimateMinutes: null,
+            recurrence: null,
+            completedOn: null,
+            generatedFromId: null,
+            identities: [],
+            position: 0,
+            createdAt: new Date("2030-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2030-01-01T00:00:00.000Z"),
+            habits: [{ habitId: "habit_1" }],
+          },
+        ],
+        ),
+      },
       userPreference: {
         upsert: vi.fn(async () => ({
           theme: "light",
@@ -44,6 +75,36 @@ describe("store snapshot composition", () => {
       habits: [{ id: "habit_1" }],
       completedLessons: [2],
       identity: { statement: "I show up" },
+      todos: [{ id: "todo_1", habitIds: ["habit_1"], createdAt: "2030-01-01T00:00:00.000Z" }],
+      // Done todos older than the loaded window arrive only as per-identity counts.
+      olderTodoIdentityCounts: { "a runner": 2, "a reader": 1 },
+      todoHistoryStart: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      hasOlderDoneTodos: true,
+      // Feeds per day, for the browser to pick its own day.
+      petFeedsUsedByDay: { "2030-01-01": 2 },
     });
+    // One query covers the three days the browser's "today" could be.
+    expect(db.petFeedLog.groupBy).toHaveBeenCalledTimes(1);
+    expect(db.petFeedLog.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user_1", dateKey: { in: [expect.any(String), expect.any(String), expect.any(String)] } },
+      }),
+    );
+    // Todos are loaded for this user only: open ones plus recently completed ones.
+    expect(db.todo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: "user_1",
+          OR: [{ status: { not: "done" } }, { status: "done", completedOn: { gte: expect.any(String) } }],
+        },
+      }),
+    );
+    // And the older counts use the very same cutoff day, so no todo is counted in both.
+    const snapshot = await getStoreSnapshot("user_1", "2030-01-01", db as never);
+    expect(db.todo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user_1", status: "done", completedOn: { lt: snapshot.todoHistoryStart } },
+      }),
+    );
   });
 });

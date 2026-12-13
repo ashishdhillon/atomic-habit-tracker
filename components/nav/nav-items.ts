@@ -9,7 +9,7 @@
 import type { ComponentType } from "react";
 import type { LucideProps } from "lucide-react";
 
-import { IconChart, IconJournal, IconList, IconPet, IconSettings, IconToday } from "@/components/Icons";
+import { IconChart, IconJournal, IconList, IconPet, IconSettings, IconToday, IconTodos } from "@/components/Icons";
 
 export interface NavItem {
   /** Where the item links to (the section's landing page). */
@@ -27,6 +27,8 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Today", icon: IconToday, matches: ["/"], inTabBar: true, shortcut: "T" },
   { href: "/habits", label: "Habits", icon: IconList, matches: ["/habits"], inTabBar: true, shortcut: "H" },
+  // Sidebar only: the mobile tab bar keeps its five core sections. "D" = to-Do (T is Today).
+  { href: "/todos", label: "Todos", icon: IconTodos, matches: ["/todos"], inTabBar: false, shortcut: "D" },
   {
     href: "/journal",
     label: "Reflect",
@@ -39,7 +41,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/analytics",
     label: "Insights",
     icon: IconChart,
-    matches: ["/insights", "/analytics", "/hall-of-fame"],
+    // Identity lives in the Insights hub as its third tab.
+    matches: ["/insights", "/analytics", "/hall-of-fame", "/identity"],
     inTabBar: true,
     shortcut: "I",
   },
@@ -48,8 +51,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/settings",
     label: "Settings",
     icon: IconSettings,
-    // Identity is reached from Settings, so it highlights Settings.
-    matches: ["/settings", "/identity"],
+    matches: ["/settings"],
     inTabBar: false,
     shortcut: ",",
   },

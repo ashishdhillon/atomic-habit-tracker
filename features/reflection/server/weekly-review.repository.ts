@@ -29,6 +29,7 @@ function toWeeklyReview(record: {
   smallestFix: string;
   identityVote: string;
   identities: string[];
+  createdAt: Date;
   updatedAt: Date;
 }): WeeklyReview {
   return {
@@ -37,6 +38,7 @@ function toWeeklyReview(record: {
     smallestFix: record.smallestFix,
     identityVote: record.identityVote,
     identities: record.identities,
+    createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };
 }
