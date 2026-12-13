@@ -1,12 +1,15 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { Habit } from "@/lib/types";
+import { dateAdd, todayKey } from "@/lib/helpers";
+import type { Habit, WeeklyReview } from "@/lib/types";
 
 const storeMock = vi.hoisted(() => ({
   habits: [] as Habit[],
   identity: { statement: "I show up", values: ["Curious", "Calm"] },
   setIdentity: vi.fn(),
+  weeklyReviews: [] as WeeklyReview[],
+  streak: vi.fn(() => 4),
 }));
 
 vi.mock("@/components/StoreProvider", () => ({
@@ -26,6 +29,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   storeMock.habits = [];
+  storeMock.weeklyReviews = [];
   storeMock.identity = { statement: "I show up", values: ["Curious", "Calm"] };
 });
 
@@ -135,6 +139,50 @@ describe("IdentityView", () => {
       const ledger = within(screen.getByRole("region", { name: "Vote ledger" }));
       expect(ledger.getByRole("heading", { name: "No votes cast yet" })).toBeTruthy();
       expect(ledger.getByRole("link", { name: "Check in today" }).getAttribute("href")).toBe("/");
+    });
+  });
+
+  describe("progress tab", () => {
+    it("shows each identity's habits, weekly trend and the reviews that selected it", () => {
+      // Given: a reader habit with a vote today and a review linked to that identity
+      const today = todayKey();
+      storeMock.habits = [{ ...habitWithVotes("a", "a reader", 0), emoji: "*", history: { [today]: true } }];
+      storeMock.weeklyReviews = [
+        {
+          weekStartKey: dateAdd(today, -6),
+          wentWell: "",
+          smallestFix: "",
+          identityVote: "Read every night",
+          identities: ["a reader"],
+          updatedAt: "",
+        },
+      ];
+      render(<IdentityView />);
+
+      // When: the user opens the Progress tab
+      fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
+
+      // Then: the reader identity lists its habit with streak and votes, the trend, and the linked review
+      const card = within(screen.getByRole("region", { name: "I am a reader" }));
+      expect(card.getByRole("link", { name: /Habit a/ }).getAttribute("href")).toBe("/habits/a");
+      expect(card.getByText("4-day streak · 1 vote")).toBeTruthy();
+      const trend = within(card.getByRole("list", { name: "Votes per week, last 8 weeks" }));
+      expect(trend.getAllByRole("listitem")).toHaveLength(8);
+      expect(trend.getAllByRole("listitem")[7].textContent).toContain("1 vote");
+      expect(card.getByRole("link", { name: /^Week of/ }).getAttribute("href")).toBe("/review");
+      expect(card.getByText("Read every night")).toBeTruthy();
+    });
+
+    it("invites creating a habit when there are no identities yet", () => {
+      // Given: no habits or reviews
+      render(<IdentityView />);
+
+      // When: the user opens the Progress tab
+      fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
+
+      // Then: an empty state links to habit creation
+      expect(screen.getByRole("heading", { name: "No identities to track yet" })).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Create a habit" }).getAttribute("href")).toBe("/habits/new");
     });
   });
 });

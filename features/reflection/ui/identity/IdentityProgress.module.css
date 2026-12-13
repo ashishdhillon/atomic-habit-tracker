@@ -1,0 +1,135 @@
+/* IdentityProgress — one card per identity: habits, 8-week vote trend, linked reviews. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-heading);
+  overflow-wrap: anywhere;
+}
+.total {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.total strong {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.blockTitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-muted);
+}
+.muted {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.habits,
+.reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.habit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.habitName,
+.reviewLink {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.habitName:hover,
+.reviewLink:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.note {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* Weekly trend: 8 equal columns, each bar's height is the week's share of the
+   busiest week (passed in as --pct). Oldest week on the left. */
+.trend {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  align-items: end;
+  gap: var(--space-1);
+  height: 64px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bar {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.barFill {
+  width: 100%;
+  height: var(--pct, 0%);
+  border-radius: inherit;
+  background: var(--primary);
+  transform-origin: bottom center;
+  animation: rise var(--duration-slow) var(--ease-standard) both;
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barFill {
+    animation: none;
+  }
+}
+
+/* Text for screen readers only; the bars themselves are decorative. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
