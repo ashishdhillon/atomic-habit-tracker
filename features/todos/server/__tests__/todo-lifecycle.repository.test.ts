@@ -234,6 +234,36 @@ describe("todo lifecycle", () => {
       expect(result.ok && result.next?.dueDate).toBe("2030-01-10");
     });
 
+    it("never recreates a deleted successor when a done card is moved within Done", async () => {
+      // Given: a completed chore whose next occurrence the user has deleted
+      const db = createFakeDb({ todos: [weeklyChore({ status: "done", completedOn: TODAY })] });
+
+      // When: the done card is dragged to a new spot in the Done column
+      const result = await moveTodo(USER, "chore", { status: "done", position: 0 }, TODAY, db as never);
+
+      // Then: it just moves; no new occurrence appears and the completion day is unchanged
+      expect(result).toMatchObject({ ok: true, todo: { status: "done", completedOn: TODAY, position: 0 }, next: null });
+      expect(db.todos.filter((row) => row.generatedFromId === "chore")).toHaveLength(0);
+      expect(db.todo.create).not.toHaveBeenCalled();
+    });
+
+    it("returns the existing successor when a done card is moved within Done", async () => {
+      // Given: a completed chore whose next occurrence still exists
+      const db = createFakeDb({
+        todos: [
+          weeklyChore({ status: "done", completedOn: TODAY }),
+          weeklyChore({ id: "next", generatedFromId: "chore", dueDate: "2030-01-10" }),
+        ],
+      });
+
+      // When: the done card is moved within Done
+      const result = await moveTodo(USER, "chore", { status: "done", position: 1 }, TODAY, db as never);
+
+      // Then: the existing successor is reported and nothing new is created
+      expect(result.ok && result.next?.id).toBe("next");
+      expect(db.todo.create).not.toHaveBeenCalled();
+    });
+
     it("reopens a todo dragged out of Done, removing its open successor", async () => {
       // Given: a completed chore with an open successor
       const db = createFakeDb({ todos: [weeklyChore()] });

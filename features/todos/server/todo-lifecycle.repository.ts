@@ -46,7 +46,8 @@ function assertDayKey(dateKey: string) {
 async function completeInTx(tx: Tx, userId: string, existing: TodoRecord, dateKey: string, fields: MoveFields = {}) {
   // Already done: keep it as it is (apart from any position/date move) so a double
   // click never re-dates the completion or creates a second successor.
-  const record = existing.status === "done"
+  const wasDone = existing.status === "done";
+  const record = wasDone
     ? Object.keys(fields).length
       ? await tx.todo.update({ where: { id: existing.id, userId }, data: fields, include: todoInclude })
       : existing
@@ -62,6 +63,12 @@ async function completeInTx(tx: Tx, userId: string, existing: TodoRecord, dateKe
   // Only one successor per occurrence: reuse it if it already exists.
   const existingNext = await tx.todo.findFirst({ where: { generatedFromId: record.id, userId }, include: todoInclude });
   if (existingNext) return { ok: true as const, todo: toTodo(record), next: toTodo(existingNext) };
+
+  // A todo that was already done only gets a next occurrence when it is
+  // actually completed (open -> done). If the user deleted that occurrence
+  // later, moving the done card around must not bring it back (or push the
+  // user past the caps).
+  if (wasDone) return { ok: true as const, todo: toTodo(record), next: null };
 
   const dueDate = nextDueDate(recurrence, record.dueDate ?? dateKey);
   const next = await tx.todo.create({
