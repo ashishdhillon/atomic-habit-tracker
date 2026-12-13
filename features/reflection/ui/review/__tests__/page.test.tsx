@@ -68,10 +68,11 @@ afterEach(() => {
 });
 
 // Warm the lazily imported markdown renderer so findBy* resolves quickly
-// even when the whole suite is running in parallel.
+// even when the whole suite is running in parallel. The import itself can take
+// over 5 s under full parallel load, so the hook gets a longer timeout.
 beforeAll(async () => {
   await import("@/components/MarkdownText");
-});
+}, 30_000);
 
 const currentWeekKey = () => dateAdd(todayKey(), -6);
 
