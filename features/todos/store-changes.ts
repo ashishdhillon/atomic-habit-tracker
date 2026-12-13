@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Safe optimistic edits of one existing todo (update, move, complete, reopen).
+ * Safe optimistic edits of one existing todo (update, move, complete, reopen)
+ * and its deletion.
  *
  * Changes to the same todo are sent to the server one after another (a small
  * queue per todo id), never at the same time. The store also remembers the
@@ -11,15 +12,17 @@
  *   that is still waiting re-applied on top, so only the failed change is lost;
  * - on success, the server's version becomes the confirmed one and the
  *   still-waiting changes are re-applied on top, so they are not wiped out.
+ * A delete waits in the same queue; if it fails, the todo comes back in its
+ * confirmed version (not the unconfirmed one that was on screen).
  */
 
-import { useCallback, useRef, type MutableRefObject } from "react";
+import { useCallback, useMemo, useRef, type MutableRefObject } from "react";
 
 import { clientLogger } from "@/lib/logger-client";
 import { optimistic, type ShowToast } from "@/lib/store/optimistic";
 import type { Todo } from "@/lib/types";
 
-import { reconcileTodos } from "./model/todo-local";
+import { reconcileTodos, reinsertTodo } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
 
 type Refusal = { ok: false; reason: string };
@@ -80,7 +83,7 @@ export function useTodoChanges(options: {
     return run;
   }, []);
 
-  return useCallback(
+  const change = useCallback(
     async <R extends ChangeResult>(id: string, change: (todo: Todo) => Todo, action: () => Promise<R>, log: ChangeLog) => {
       const current = todosRef.current.find((todo) => todo.id === id);
       if (!current) {
@@ -119,4 +122,41 @@ export function useTodoChanges(options: {
     },
     [enqueue, forget, refused, setTodos, showToast, showWithPending, todosRef],
   );
+
+  /** Remove a todo instantly; put it back in the same place if the server refuses. */
+  const remove = useCallback(
+    async (id: string, action: () => Promise<{ ok: true } | Refusal>, log: ChangeLog) => {
+      const index = todosRef.current.findIndex((todo) => todo.id === id);
+      if (index === -1) return false;
+      const current = todosRef.current[index];
+      if (!pending.current.has(id)) confirmed.current.set(id, current);
+      // Kept in the waiting list so earlier changes still record what the server confirmed.
+      const item: PendingChange = { change: (todo) => todo };
+      pending.current.set(id, [...(pending.current.get(id) ?? []), item]);
+
+      const result = await optimistic({
+        apply: () => {
+          setTodos((list) => list.filter((todo) => todo.id !== id));
+          clientLogger.info(log.info, { event: log.event, todoId: id });
+          return () => {
+            const base = confirmed.current.get(id) ?? current;
+            forget(id, item);
+            const waiting = pending.current.get(id) ?? [];
+            const shown = waiting.reduce((todo, entry) => entry.change(todo), base);
+            setTodos((list) => reinsertTodo(list, shown, index));
+          };
+        },
+        action: () => enqueue(id, action),
+        isRefused: (answer) => !answer.ok,
+        onRefused: refused(log.toast, `${log.event}_refused`),
+        onSuccess: () => forget(id, item),
+        failure: { log: `${log.info} failed`, event: `${log.event}_failed`, context: { todoId: id }, toast: log.toast },
+        showToast,
+      });
+      return result?.ok === true;
+    },
+    [enqueue, forget, refused, setTodos, showToast, todosRef],
+  );
+
+  return useMemo(() => ({ change, remove }), [change, remove]);
 }

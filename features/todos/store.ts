@@ -34,7 +34,6 @@ import {
   applyTodoPatch,
   nextPosition,
   reconcileTodos,
-  reinsertTodo,
   todoFromDraft,
 } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
@@ -129,7 +128,7 @@ export function useTodosSlice(
    * (including a recurring successor added or removed). Shared by update,
    * move, complete and reopen; changes to one todo are queued (see store-changes).
    */
-  const changeTodo = useTodoChanges({ todosRef, setTodos, showToast, refused });
+  const { change: changeTodo, remove: removeTodo } = useTodoChanges({ todosRef, setTodos, showToast, refused });
   /** Add a todo instantly under a temporary id, then swap in the saved one. */
   const createTodo = useCallback(
     async (draft: TodoDraft) => {
@@ -227,26 +226,13 @@ export function useTodosSlice(
 
   /** Remove a todo instantly; put it back in the same place if the server refuses. */
   const deleteTodo = useCallback(
-    async (id: string) => {
-      const toast = "Couldn't delete todo";
-      const index = todosRef.current.findIndex((todo) => todo.id === id);
-      if (index === -1) return false;
-      const previous = todosRef.current[index];
-      const result = await optimistic({
-        apply: () => {
-          setTodos((current) => current.filter((todo) => todo.id !== id));
-          clientLogger.info("Deleting todo", { event: "store.todo.delete", todoId: id });
-          return () => setTodos((current) => reinsertTodo(current, previous, index));
-        },
-        action: () => deleteTodoAction(id),
-        isRefused: (answer) => !answer.ok,
-        onRefused: refused(toast, "store.todo.delete_refused"),
-        failure: { log: "Todo delete failed", event: "store.todo.delete_failed", context: { todoId: id }, toast },
-        showToast,
-      });
-      return result?.ok === true;
-    },
-    [refused, setTodos, showToast],
+    (id: string) =>
+      removeTodo(id, () => deleteTodoAction(id), {
+        info: "Deleting todo",
+        event: "store.todo.delete",
+        toast: "Couldn't delete todo",
+      }),
+    [removeTodo],
   );
 
   // Used when a recurring todo is turned into a habit: the habit action deletes it on the server.

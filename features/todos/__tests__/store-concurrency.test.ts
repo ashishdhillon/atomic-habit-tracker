@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { completeTodoAction, updateTodoAction } from "@/features/todos/actions";
+import { completeTodoAction, deleteTodoAction, updateTodoAction } from "@/features/todos/actions";
 import { useTodosSlice } from "@/features/todos/store";
 import { testTodo } from "@/lib/test/fixtures";
 import type { Todo } from "@/lib/types";
@@ -45,6 +45,7 @@ describe("todos store: overlapping changes to one todo", () => {
   beforeEach(() => {
     vi.mocked(updateTodoAction).mockReset();
     vi.mocked(completeTodoAction).mockReset();
+    vi.mocked(deleteTodoAction).mockReset();
   });
 
   it("sends the second change only after the first one has finished", async () => {
@@ -142,5 +143,30 @@ describe("todos store: overlapping changes to one todo", () => {
       await calls;
     });
     expect(result.current.todos[0]).toMatchObject({ favorite: true, status: "done" });
+  });
+
+  it("waits for an earlier change before deleting, and restores the confirmed todo when both fail", async () => {
+    // Given: a favourite still saving, then a delete; both will fail
+    const first = deferred<Awaited<ReturnType<typeof updateTodoAction>>>();
+    vi.mocked(updateTodoAction).mockReturnValue(first.promise);
+    vi.mocked(deleteTodoAction).mockRejectedValue(new Error("offline"));
+    const other = testTodo({ id: "other", title: "Read" });
+    const { result } = renderSlice([original, other]);
+
+    // When: the starred todo is deleted while the star is saving
+    let calls!: Promise<boolean[]>;
+    act(() => {
+      calls = Promise.all([result.current.updateTodo("t", { favorite: true }), result.current.deleteTodo("t")]);
+    });
+
+    // Then: the delete waits its turn
+    expect(deleteTodoAction).not.toHaveBeenCalled();
+    await act(async () => {
+      first.reject(new Error("offline"));
+      await calls;
+    });
+
+    // And: the todo comes back in its place, as the server last confirmed it (not starred)
+    expect(result.current.todos).toEqual([original, other]);
   });
 });
