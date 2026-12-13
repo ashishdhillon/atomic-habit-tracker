@@ -82,6 +82,7 @@
    - Spent food is never refunded. Like other sources, if a reopen drops "earned" below "spent", feeding is simply blocked until more is earned.
    - Feeding the pet checks food against the same day as todo completions: the browser's `dateKey`, accepted by the shared `userDayKey()` helper (`lib/server/user-day.ts`) only within one day of the server's UTC today.
    - The page snapshot loads feeds used for each of those three possible days in one query (`petFeedsUsedByDay`); the browser picks the count for its own day (0 if absent), so the food pool shown matches what feeding will accept.
+    - Every food source is counted for that same selected day. Weekly reviews have no day of their own, so each earns food only on the UTC date it was first saved (`reviewFoodDayKey(createdAt)`); one review can therefore never be spent on yesterday, today and tomorrow, and editing it never earns again. Trade-off: in far-off time zones a review may land on the neighbouring local day.
 
 5. **Identity progress.**
    - `buildIdentityProgress()` takes an optional `todos` input and adds `todosDone` per identity, without touching `totalVotes`.
@@ -114,7 +115,7 @@
    - Writes to the same todo (including delete) are queued one after another. The store remembers the last server-confirmed version of each todo; a failed write falls back to that version with any still-queued later changes re-applied, and a successful write does not overwrite a newer pending change.
    - Complete and move send the browser's local day (`dateKey`). The server uses it for `completedOn` only when it is a real date within one day of the server's UTC today; otherwise it uses its own day.
    - Ordering: after a drag or "Move to..." the client computes the target column's full order and calls `reorderTodosAction(ids)` (at most 60 ids, deduplicated). One transaction sets `position = index` for exactly those ids owned by the user, so integer positions never collide.
-    - All placements (moves and reorders) run one at a time through a single store-level queue. Each one computes the column order to save when it runs, from the latest on-screen order, so a quick second drag is never overwritten by an earlier, slower one. The screen updates immediately on drop; a failure restores the last saved positions.
+    - All placements (moves and reorders) run one at a time through a single store-level queue. Each one computes the column order to save when it runs, from the latest on-screen order, so a quick second drag is never overwritten by an earlier, slower one. The screen updates immediately on drop; a failure restores the last saved positions of that placement's cards, except cards a later waiting placement also covers (it saves the on-screen order, or restores them itself if it fails).
    - Only open cards are reordered by hand (bounded by the 50 open cap). Done is always sorted by `completedOn` desc, then `updatedAt` desc; dropping a card into Done only completes it, and dragging within Done does nothing.
     - Week columns follow the same rule: open cards first in manual order, then done cards by `completedOn` desc. An open card dropped among or after the done cards lands at the end of the open cards, and only open ids are reordered.
    - Older history: the Done section has a "Load older" button that calls `listDoneTodosAction({ before, limit })` (default the 30-day cutoff, 30 per page, max 50), ordered by `completedOn` desc then id, with a keyset cursor. Results are merged into the store, deduplicated by id.
@@ -122,6 +123,7 @@
    - The backup todo schema reuses the todos contract checks: real calendar dates, a Monday `weekOf`, and a due date required for recurrence.
    - A done todo must carry `completedOn`; otherwise the file is invalid (it would import with no day and vanish from history). Open todos are imported with `completedOn` cleared.
    - A restored `generatedFromId` is kept only when it points to the user's own todo (already in the database or restored in the same import); otherwise it is cleared, so a crafted backup cannot block another user's series.
+   - Every todo write is limited to the importing user: updates use `updateMany({ id, userId })`, and a create uses `createMany({ skipDuplicates: true })`, so an id taken by another account at the same moment is skipped (counted in `skipped`) rather than overwritten. A duplicate-id error is avoided rather than caught, because it would abort the Postgres transaction. Habit links are replaced only after the user's own write succeeded, and series links are set afterwards, only to predecessors that really were saved for the user.
    - Editing a todo validates only newly added habit links; existing links, even to archived habits, may stay.
 
 ## Risks / Trade-offs

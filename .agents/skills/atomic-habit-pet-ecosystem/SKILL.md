@@ -47,8 +47,8 @@ description: Data model, pure engine, mutation API, store wiring, and UI for the
 - `earnedFoodFrom({ habitsCompleted, journalEntries, habitJournals, weeklyReviews, todosCompleted })` totals them.
 
 **Shared daily pool:** `availableFood = earnedToday − feedsUsedToday`.
-- Server: `countEarnedFoodToday(userId, dateKey, now, db)` counts habits (`done`), journal entries, habit-journal notes (`journal != null`) by `dateKey`, and weekly reviews by `updatedAt` within today's **local-day window**, plus todos with `{ status: 'done', completedOn: dateKey }`. `countFeedsUsedToday` sums `PetFeedLog.amount`.
-- Client: `usePetEcosystem` (used by `PetEcosystem`) mirrors the same counts from store arrays (habits' `history[today]`, `store.journal` by `date`, `store.weeklyReviews` by `updatedAt` local-day, `store.todos` done with `completedOn === todayKey()`) because the `(root)` layout does **not** re-run on client-side nav, so optimistic food must be computed client-side too.
+- Server: `countEarnedFoodToday(userId, dateKey, db)` counts habits (`done`), journal entries, habit-journal notes (`journal != null`) by `dateKey`, and weekly reviews whose `createdAt` falls on the UTC day `dateKey` (`reviewFoodDayKey`: each review earns once, on the day it was first saved), plus todos with `{ status: 'done', completedOn: dateKey }`. `countFeedsUsedToday` sums `PetFeedLog.amount`.
+- Client: `usePetEcosystem` (used by `PetEcosystem`) mirrors the same counts from store arrays (habits' `history[today]`, `store.journal` by `date`, `store.weeklyReviews` with `reviewFoodDayKey(createdAt) === todayKey()`, `store.todos` done with `completedOn === todayKey()`) because the `(root)` layout does **not** re-run on client-side nav, so optimistic food must be computed client-side too.
 
 ## 4. Simulation & survival (`features/pet/model/simulation.ts`)
 
