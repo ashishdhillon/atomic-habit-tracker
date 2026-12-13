@@ -98,10 +98,10 @@ Navigation (`components/nav/nav-items.ts`): Today, Habits, Reflect (`/journal` +
 | `/habits/[id]` | Habit detail (`features/habits/ui/detail/`) with Overview reveal panels for the 4 laws and habit loop, plus Journal/History/Notes/**Stack** tabs; the habit contract opens as a `ContractSheet` from Overview |
 | `/analytics` | Adherence stats and charts (`features/habits/ui/insights/`) |
 | `/journal` | Journal entries (`features/reflection/ui/journal/`) |
-| `/review` | Weekly review (`features/reflection/ui/review/`) with current review display/edit, top-five past summaries, paged archive |
+| `/review` | Weekly review (`features/reflection/ui/review/`) with current review display/edit, top-five past summaries, paged archive; identity step multi-selects habit identities into `WeeklyReview.identities` |
 | `/hall-of-fame` | 66-day formation review (`features/habits/ui/insights/`) |
 | `/pet` | Pet Ecosystem (`features/pet/ui/`) — see `atomic-habit-pet-ecosystem` |
-| `/identity` | Click-to-edit identity statement, core values, and vote ledger (`features/reflection/ui/identity/`) |
+| `/identity` | Overview tab: click-to-edit identity statement, core values, vote ledger; Progress tab: per-identity habits, 8-week vote trend and linked weekly reviews (`features/reflection/ui/identity/`, pure logic in `features/reflection/model/identity-progress.ts`) |
 | `/settings` | Account, appearance (light/dark + accent), preferences, and data controls (`features/settings/ui/`) |
 
 ### Active-habit cap

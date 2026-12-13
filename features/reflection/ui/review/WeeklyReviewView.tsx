@@ -9,8 +9,9 @@ import { dateAdd, fmt, todayKey } from "@/lib/helpers";
 import { clientLogger } from "@/lib/logger-client";
 import type { WeeklyReview, WeeklyReviewAnswers } from "@/lib/types";
 
+import { identityOptions } from "../../model/identity-progress";
 import { PastReviews } from "./PastReviews";
-import { EMPTY_REVIEW, REVIEW_STEPS, hasReviewText, toReviewAnswers } from "./review-steps";
+import { EMPTY_REVIEW, REVIEW_STEPS, hasReviewText, isStepAnswered, toReviewAnswers } from "./review-steps";
 import { ReviewSummary } from "./ReviewSummary";
 import { ReviewWizard } from "./ReviewWizard";
 import { WeekSnapshot } from "./WeekSnapshot";
@@ -49,7 +50,8 @@ export function WeeklyReviewView() {
     clientLogger.info("Weekly review submission attempted", {
       page: "review",
       weekStartKey: target,
-      answeredCount: REVIEW_STEPS.filter((step) => Boolean(answers[step.field].trim())).length,
+      answeredCount: REVIEW_STEPS.filter((step) => isStepAnswered(answers, step.field)).length,
+      identityCount: answers.identities.length,
     });
     setWeeklyReview(target, toReviewAnswers(answers));
     setEditing(null);
@@ -66,6 +68,7 @@ export function WeeklyReviewView() {
         <ReviewWizard
           title={editing.weekStartKey === weekStartKey ? "This week's review" : `Week of ${fmt.short(editing.weekStartKey)}`}
           initial={editing.answers}
+          identityOptions={identityOptions(habits, editing.answers.identities)}
           onSave={save}
           onCancel={() => setEditing(null)}
         />

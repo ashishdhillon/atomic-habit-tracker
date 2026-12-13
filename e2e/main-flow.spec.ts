@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { waitForSavedWeeklyReview } from "./helpers";
 
 /**
  * main-flow.spec — end-to-end coverage of the core Atomicly user journeys a
@@ -246,14 +247,35 @@ test.describe("Reflecting with a weekly review", () => {
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByLabel("What didn't? What's the smallest fix?").fill("Lay my kit out the night before.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByLabel("Who did I vote to become this week?").fill("Someone who runs whatever the weather.");
+    // The last step is a multi-select of habit identities plus an optional note.
+    await page.getByRole("checkbox", { name: "I am a runner" }).check();
+    const note = unique("Someone who runs whatever the weather");
+    await page.getByLabel("Anything to add? (optional)").fill(note);
 
     // When: they save the review
     await page.getByRole("button", { name: "Save review" }).click();
 
-    // Then: the saved reflection is shown back in the read-only review display.
+    // Then: the saved reflection is shown back in the read-only review display,
+    // linked to the selected identity.
     await expect(page.getByRole("heading", { name: "This week's review" })).toBeVisible();
     await expect(page.locator(`text=${reflection}`)).toBeVisible();
+    await expect(page.getByRole("region", { name: "This week's review" }).getByText("I am a runner")).toBeVisible();
+
+    // The save is optimistic, so wait for the server write before a full
+    // navigation reloads the snapshot. The review week starts 6 days ago.
+    const weekStartKey = dayKey(-6);
+    await waitForSavedWeeklyReview(page, weekStartKey, note);
+
+    // And: the Identity page's Progress tab lists this week's review under that
+    // identity. Match this week's exact label because earlier runs may have
+    // left older reviews for the same identity.
+    const [y, mo, d] = weekStartKey.split("-").map(Number);
+    const weekLabel = new Date(y, mo - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    await page.goto("/identity");
+    await page.getByRole("tab", { name: "Progress" }).click();
+    await expect(
+      page.getByRole("region", { name: "I am a runner" }).getByRole("link", { name: `Week of ${weekLabel}`, exact: true }),
+    ).toBeVisible();
   });
 });
 

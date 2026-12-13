@@ -1,8 +1,11 @@
 import type { WeeklyReviewAnswers } from "@/lib/types";
 
-/** One question in the guided weekly review. */
+/**
+ * One question in the guided weekly review. The identity step stores its
+ * multi-select in `identities` and uses `field` for an optional note.
+ */
 export interface ReviewStep {
-  field: keyof WeeklyReviewAnswers;
+  field: Exclude<keyof WeeklyReviewAnswers, "identities">;
   /** Short step name shown in the progress indicator. */
   title: string;
   /** The question itself — also the textarea's label. */
@@ -32,20 +35,36 @@ export const REVIEW_STEPS: readonly ReviewStep[] = [
     field: "identityVote",
     title: "Next week",
     question: "Who did I vote to become this week?",
-    hint: "Name the identity you want next week's actions to keep voting for.",
+    hint: "Pick the identities your habits voted for. The review is linked to them on your Identity page.",
   },
 ];
 
-export const EMPTY_REVIEW: WeeklyReviewAnswers = { wentWell: "", smallestFix: "", identityVote: "" };
+export const EMPTY_REVIEW: WeeklyReviewAnswers = { wentWell: "", smallestFix: "", identityVote: "", identities: [] };
 
-/** True iff any answer has text. */
+/** Label for the optional free-text note under the identity multi-select. */
+export const IDENTITY_NOTE_LABEL = "Anything to add? (optional)";
+
+/** True iff any answer has text or at least one identity is selected. */
 export function hasReviewText(review: WeeklyReviewAnswers): boolean {
-  return [review.wentWell, review.smallestFix, review.identityVote].some((value) => value.trim());
+  return (
+    review.identities.length > 0 ||
+    [review.wentWell, review.smallestFix, review.identityVote].some((value) => value.trim())
+  );
+}
+
+/** True iff a step has been answered (the identity step counts selections too). */
+export function isStepAnswered(review: WeeklyReviewAnswers, field: ReviewStep["field"]): boolean {
+  return Boolean(review[field].trim()) || (field === "identityVote" && review.identities.length > 0);
 }
 
 /** Strip extra fields (weekStartKey, updatedAt) down to just the answers. */
 export function toReviewAnswers(review: WeeklyReviewAnswers): WeeklyReviewAnswers {
-  return { wentWell: review.wentWell, smallestFix: review.smallestFix, identityVote: review.identityVote };
+  return {
+    wentWell: review.wentWell,
+    smallestFix: review.smallestFix,
+    identityVote: review.identityVote,
+    identities: [...review.identities],
+  };
 }
 
 /**
@@ -54,7 +73,7 @@ export function toReviewAnswers(review: WeeklyReviewAnswers): WeeklyReviewAnswer
  * stripped so the preview reads as prose; the expanded view renders it fully.
  */
 export function reviewPreview(review: WeeklyReviewAnswers): string {
-  const source = review.wentWell || review.smallestFix || review.identityVote;
+  const source = review.wentWell || review.smallestFix || review.identityVote || review.identities.join(", ");
   if (!source.trim()) return "No notes saved yet.";
   return source
     .replace(/\]\([^)]*\)/g, "")

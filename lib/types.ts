@@ -118,7 +118,10 @@ export type Theme = "light" | "dark";
 export interface WeeklyReviewAnswers {
   wentWell: string;
   smallestFix: string;
+  /** Optional free-text note on the identity step. */
   identityVote: string;
+  /** Habit identity labels selected for this week; links the review to identity progress. */
+  identities: string[];
 }
 
 export interface WeeklyReview extends WeeklyReviewAnswers {

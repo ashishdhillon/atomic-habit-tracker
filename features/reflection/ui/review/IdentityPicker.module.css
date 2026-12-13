@@ -1,0 +1,60 @@
+/* IdentityPicker — multi-select of habit identities as toggleable chips. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+.hint,
+.empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A chip is a label wrapping a native checkbox; the checked state tints the
+   chip with the accent so the selection is visible at a glance. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+.chip:hover {
+  border-color: var(--text-subtle);
+}
+.chip:has(.input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.chip:has(.input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.input {
+  margin: 0;
+  accent-color: var(--primary);
+}

@@ -77,7 +77,7 @@ function snapshotWith(pet: Pet, feedsUsed = 0): StoreSnapshot {
     habits: [],
     journal: [],
     identity: { statement: "", values: [] },
-    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
     weeklyReviews: [],
     completedLessons: [],
     formationVerdicts: [],

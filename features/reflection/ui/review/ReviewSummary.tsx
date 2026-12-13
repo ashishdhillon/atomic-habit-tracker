@@ -3,35 +3,52 @@
 import { useId } from "react";
 
 import { ExpandableText } from "@/components/ExpandableText";
-import { Button, Card } from "@/components/ui";
+import { Badge, Button, Card } from "@/components/ui";
+import { identityClaim } from "@/features/habits";
 import type { WeeklyReviewAnswers } from "@/lib/types";
 
 import { LazyMarkdown } from "../LazyMarkdown";
 import { REVIEW_STEPS } from "./review-steps";
 import styles from "./ReviewAnswers.module.css";
 
-/** The three question/answer pairs of a saved review, as a description list. */
+/**
+ * The three question/answer pairs of a saved review, as a description list.
+ * The identity answer shows the selected identities as badges, then the
+ * optional note.
+ */
 export function ReviewAnswers({ review, clamp = false }: { review: WeeklyReviewAnswers; clamp?: boolean }) {
   return (
     <dl className={styles.answers}>
       {REVIEW_STEPS.map((step) => {
         const text = review[step.field];
+        const identities = step.field === "identityVote" ? review.identities : [];
         return (
           <div key={step.field} className={styles.pair}>
             <dt className={styles.question}>{step.question}</dt>
-            <dd className={styles.answer}>
-              {!text ? (
-                <span className={styles.empty}>Not answered yet.</span>
-              ) : clamp ? (
-                // Long answers get a Read more / Read less toggle so the page
-                // stays scannable; the full markdown source is always rendered.
-                <ExpandableText source={text} previewLines={4} collapsedThreshold={220}>
+            {identities.length ? (
+              <dd className={styles.identities}>
+                {identities.map((label) => (
+                  <Badge key={label} tone="primary">
+                    {identityClaim(label)}
+                  </Badge>
+                ))}
+              </dd>
+            ) : null}
+            {text || identities.length === 0 ? (
+              <dd className={styles.answer}>
+                {!text ? (
+                  <span className={styles.empty}>Not answered yet.</span>
+                ) : clamp ? (
+                  // Long answers get a Read more / Read less toggle so the page
+                  // stays scannable; the full markdown source is always rendered.
+                  <ExpandableText source={text} previewLines={4} collapsedThreshold={220}>
+                    <LazyMarkdown>{text}</LazyMarkdown>
+                  </ExpandableText>
+                ) : (
                   <LazyMarkdown>{text}</LazyMarkdown>
-                </ExpandableText>
-              ) : (
-                <LazyMarkdown>{text}</LazyMarkdown>
-              )}
-            </dd>
+                )}
+              </dd>
+            ) : null}
           </div>
         );
       })}

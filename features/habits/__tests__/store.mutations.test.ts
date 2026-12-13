@@ -104,7 +104,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -137,7 +137,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({ [key]: { done: false, mood: 3 } })],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -186,7 +186,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -231,7 +231,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -265,7 +265,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "Backend identity", values: ["Curious"] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [1, 2],
         formationVerdicts: [],
         preferences: {
@@ -300,7 +300,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -338,7 +338,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -368,7 +368,7 @@ describe("store habit mutations", () => {
         habits: [makeHabit({})],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {

@@ -24,10 +24,10 @@ The app is implemented with Next.js 16.2, React 19, TypeScript, Tailwind CSS 4, 
 | `/habits/[id]` | Habit detail |
 | `/analytics` | Analytics |
 | `/journal` | Journal |
-| `/review` | Weekly review |
+| `/review` | Weekly review (identity step is a multi-select of habit identities) |
 | `/hall-of-fame` | 66-day habit formation review |
 | `/pet` | Pet Ecosystem — adopt, feed, and evolve procedural pixel pets by completing habits |
-| `/identity` | Identity statement and vote ledger |
+| `/identity` | Identity statement and vote ledger; Progress tab per identity (habits, 8-week votes, linked reviews) |
 | `/settings` | Account, appearance, and data controls |
 | `/reflect` | Reflect hub — redirects to `/journal` (tabs: Journal \| Weekly review) |
 | `/insights` | Insights hub — redirects to `/analytics` (tabs: Analytics \| Hall of Fame) |

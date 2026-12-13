@@ -92,6 +92,7 @@ export function testWeeklyReviewAnswers(patch: Partial<WeeklyReviewAnswers> = {}
     wentWell: "Kept the cue visible.",
     smallestFix: "Put the book on the keyboard.",
     identityVote: "I am a reader.",
+    identities: [],
     ...patch,
   };
 }

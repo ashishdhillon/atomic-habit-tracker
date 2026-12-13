@@ -113,7 +113,7 @@ describe("store settings mutations", () => {
         habits: [],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -168,7 +168,7 @@ describe("store settings mutations", () => {
         habits: [],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -213,7 +213,7 @@ describe("store settings mutations", () => {
           habits: [],
           journal: [],
           identity: { statement: "", values: [] },
-          weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+          weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
           completedLessons: [],
           formationVerdicts: [],
           preferences: { ...PREFS },

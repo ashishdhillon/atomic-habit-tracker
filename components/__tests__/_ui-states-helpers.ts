@@ -33,7 +33,7 @@ export const storeMock = {
   habits: [] as Habit[],
   journal: [] as never[],
   identity: { statement: "", values: [] as string[] },
-  weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+  weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
   weeklyReviews: [] as never[],
   completedLessons: new Set<number>(),
   lessonMode: "sequential" as const,

@@ -109,7 +109,7 @@ describe("store reflection mutations", () => {
         habits: [],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -147,7 +147,7 @@ describe("store reflection mutations", () => {
         habits: [],
         journal: [{ id: "j1", date: "2030-01-01", title: "Old", body: "Draft", mood: "meh", tags: [] }],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -177,7 +177,7 @@ describe("store reflection mutations", () => {
         habits: [],
         journal: [{ id: "j1", date: "2030-01-01", title: "Old", body: "Draft", mood: "meh", tags: [] }],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -212,7 +212,7 @@ describe("store reflection mutations", () => {
         habits: [],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [],
         formationVerdicts: [],
         preferences: {
@@ -260,7 +260,7 @@ describe("store reflection mutations", () => {
         habits: [],
         journal: [],
         identity: { statement: "", values: [] },
-        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+        weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
         completedLessons: [1],
         formationVerdicts: [],
         preferences: {

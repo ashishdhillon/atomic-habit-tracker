@@ -84,6 +84,9 @@
 /* Each question fades in when it becomes current (reduced motion collapses
    the duration token to ~0). */
 .body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
   animation: stepIn var(--duration-base) var(--ease-standard);
 }
 @keyframes stepIn {

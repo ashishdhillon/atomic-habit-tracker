@@ -39,6 +39,7 @@ describe("domain validation contracts", () => {
         wentWell: "Clear cue",
         smallestFix: "",
         identityVote: "reader",
+        identities: [],
       }).identityVote,
     ).toBe("reader");
     expect(weeklyReviewSchema.safeParse({ weekStartKey: "20260424" }).success).toBe(false);

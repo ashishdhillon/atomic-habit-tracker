@@ -71,6 +71,7 @@ export function buildBackup(snapshot: StoreSnapshot, now: Date = new Date()): Ba
         wentWell: review.wentWell,
         smallestFix: review.smallestFix,
         identityVote: review.identityVote,
+        identities: review.identities ?? [],
         updatedAt: review.updatedAt,
       })),
       completedLessons: snapshot.completedLessons,

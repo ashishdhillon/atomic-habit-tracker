@@ -72,6 +72,7 @@ describe("Flow 4: Weekly Review Cycle", () => {
       wentWell: "Kept the cue visible.",
       smallestFix: "Put the book on the keyboard.",
       identityVote: "I am a reader.",
+      identities: [],
     };
     act(() => result.current.setWeeklyReview(weekStart, answers));
 
@@ -85,6 +86,7 @@ describe("Flow 4: Weekly Review Cycle", () => {
       wentWell: "Read every morning without fail.",
       smallestFix: "Set out the book the night before.",
       identityVote: "I am a consistent reader.",
+      identities: [],
     };
     act(() => result.current.setWeeklyReview(weekStart, updatedAnswers));
 

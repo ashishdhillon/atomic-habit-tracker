@@ -20,6 +20,7 @@ export const emptyWeeklyReview: WeeklyReviewAnswers = {
   wentWell: "",
   smallestFix: "",
   identityVote: "",
+  identities: [],
 };
 
 function toWeeklyReview(record: {
@@ -27,6 +28,7 @@ function toWeeklyReview(record: {
   wentWell: string;
   smallestFix: string;
   identityVote: string;
+  identities: string[];
   updatedAt: Date;
 }): WeeklyReview {
   return {
@@ -34,6 +36,7 @@ function toWeeklyReview(record: {
     wentWell: record.wentWell,
     smallestFix: record.smallestFix,
     identityVote: record.identityVote,
+    identities: record.identities,
     updatedAt: record.updatedAt.toISOString(),
   };
 }
@@ -75,6 +78,8 @@ export async function saveWeeklyReview(userId: string, input: WeeklyReviewInput,
   });
   validateDatabaseUrl();
   const data = weeklyReviewSchema.parse(input);
+  // De-duplicate so a label picked twice doesn't count twice in identity progress.
+  const identities = Array.from(new Set(data.identities));
 
   const record = await db.weeklyReview.upsert({
     where: { userId_weekStartKey: { userId, weekStartKey: data.weekStartKey } },
@@ -84,11 +89,13 @@ export async function saveWeeklyReview(userId: string, input: WeeklyReviewInput,
       wentWell: data.wentWell,
       smallestFix: data.smallestFix,
       identityVote: data.identityVote,
+      identities,
     },
     update: {
       wentWell: data.wentWell,
       smallestFix: data.smallestFix,
       identityVote: data.identityVote,
+      identities,
     },
   });
 

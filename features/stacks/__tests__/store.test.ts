@@ -37,7 +37,7 @@ function renderStore() {
       habits: [habit("a"), habit("b")],
       journal: [],
       identity: { statement: "", values: [] },
-      weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+      weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
       completedLessons: [],
       formationVerdicts: [],
       preferences: {

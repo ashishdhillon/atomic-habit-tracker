@@ -25,3 +25,8 @@
   gap: var(--space-6);
   min-width: 0;
 }
+
+/* Space between the Overview / Progress tabs and the panel content. */
+.tabList {
+  margin-bottom: var(--space-6);
+}

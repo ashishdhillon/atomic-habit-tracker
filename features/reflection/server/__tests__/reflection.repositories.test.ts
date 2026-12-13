@@ -75,7 +75,7 @@ describe("reflection repositories", () => {
   });
 
   it("upserts weekly reviews and returns an empty review when absent", async () => {
-    const record = { weekStartKey: "2030-01-01", wentWell: "A", smallestFix: "B", identityVote: "C", updatedAt: dates.updated };
+    const record = { weekStartKey: "2030-01-01", wentWell: "A", smallestFix: "B", identityVote: "C", identities: [], updatedAt: dates.updated };
     const db = {
       weeklyReview: {
         findUnique: vi.fn(async () => null),
@@ -84,13 +84,36 @@ describe("reflection repositories", () => {
       },
     };
 
-    await expect(getWeeklyReview("user_1", "2030-01-01", db as never)).resolves.toEqual({ wentWell: "", smallestFix: "", identityVote: "" });
+    await expect(getWeeklyReview("user_1", "2030-01-01", db as never)).resolves.toEqual({ wentWell: "", smallestFix: "", identityVote: "", identities: [] });
     await expect(listWeeklyReviews("user_1", db as never)).resolves.toEqual([{ ...record, updatedAt: dates.updated.toISOString() }]);
-    await expect(saveWeeklyReview("user_1", { weekStartKey: "2030-01-01", wentWell: "A", smallestFix: "B", identityVote: "C" }, db as never)).resolves.toMatchObject({ weekStartKey: "2030-01-01" });
+    await expect(saveWeeklyReview("user_1", { weekStartKey: "2030-01-01", wentWell: "A", smallestFix: "B", identityVote: "C", identities: [] }, db as never)).resolves.toMatchObject({ weekStartKey: "2030-01-01" });
 
     expect(db.weeklyReview.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId_weekStartKey: { userId: "user_1", weekStartKey: "2030-01-01" } },
     }));
+  });
+
+  it("saves selected identities trimmed and de-duplicated so each counts once", async () => {
+    // Given: a review whose identity picks repeat one label with padding
+    const upsert = vi.fn(async (args: { create: { identities: string[] } }) => ({
+      weekStartKey: "2030-01-01", wentWell: "", smallestFix: "", identityVote: "",
+      identities: args.create.identities, updatedAt: dates.updated,
+    }));
+    const db = { weeklyReview: { upsert } };
+
+    // When
+    const saved = await saveWeeklyReview(
+      "user_1",
+      { weekStartKey: "2030-01-01", wentWell: "", smallestFix: "", identityVote: "", identities: ["a reader", " a reader ", "a runner"] },
+      db as never,
+    );
+
+    // Then: both create and update store the unique list, and it is returned
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ identities: ["a reader", "a runner"] }),
+      update: expect.objectContaining({ identities: ["a reader", "a runner"] }),
+    }));
+    expect(saved.identities).toEqual(["a reader", "a runner"]);
   });
 
   it("lists and marks completed lessons with user-scoped unique keys", async () => {

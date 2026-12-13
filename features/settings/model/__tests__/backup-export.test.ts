@@ -40,13 +40,14 @@ function makeSnapshot(): StoreSnapshot {
       { id: "j1", date: "2026-06-02", title: "Win", body: "Felt great", mood: "good", tags: ["focus"] },
     ],
     identity: { statement: "I am a reader", values: ["growth"] },
-    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
     weeklyReviews: [
       {
         weekStartKey: "2026-06-01",
         wentWell: "Consistent",
         smallestFix: "Sleep earlier",
         identityVote: "reader",
+        identities: [],
         updatedAt: "2026-06-07T00:00:00.000Z",
       },
     ],
