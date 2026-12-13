@@ -59,8 +59,14 @@ export function MoveMenu({ title, targets, onSelect, disabled }: MoveMenuProps) 
     else if (event.key === "ArrowUp") focusAt(current - 1);
     else if (event.key === "Home") focusAt(0);
     else if (event.key === "End") focusAt(items.length - 1);
-    else if (event.key === "Escape" || event.key === "Tab") close();
-    else return;
+    else if (event.key === "Escape") close();
+    else if (event.key === "Tab") {
+      // Close and hand focus back to the trigger without cancelling the Tab,
+      // so the browser carries on to the control after "Move to...".
+      buttonRef.current?.focus();
+      setOpen(false);
+      return;
+    } else return;
     event.preventDefault();
   };
 

@@ -11,14 +11,14 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
 import { orderWithMoved } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
 
 import { resolveDrop, type DropOver } from "./drop-target";
-import { columnDropId, TodoDndColumn, type TodoColumnSpec } from "./TodoDndColumn";
+import { columnDropId, MOVE_DOWN, MOVE_UP, TodoDndColumn, type TodoColumnSpec } from "./TodoDndColumn";
 import styles from "./TodoDndColumns.module.css";
 
 interface TodoDndColumnsProps {
@@ -51,6 +51,7 @@ const SCREEN_READER_INSTRUCTIONS = {
  */
 export function TodoDndColumns({ label, columns, today, habits, onMove, onEdit, layout }: TodoDndColumnsProps) {
   const { showToast } = useStoreContext();
+  const rootRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     // A small distance before a drag starts, so clicks on the grip still work.
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -94,17 +95,30 @@ export function TodoDndColumns({ label, columns, today, habits, onMove, onEdit, 
     }
   };
 
-  // The "Move to..." menu puts the todo at the bottom of the chosen column.
+  // The "Move to..." menu puts the todo at the bottom of the chosen column, or
+  // one place up/down within its own column for the step choices.
   const onMoveTo = async (todo: Todo, targetId: string) => {
-    const target = columns.find((column) => column.id === targetId);
+    const step = targetId === MOVE_UP ? -1 : targetId === MOVE_DOWN ? 1 : 0;
+    const columnId = step ? columnOf(todo) : targetId;
+    const target = columns.find((column) => column.id === columnId);
     if (!target) return;
-    const orderedIds = orderWithMoved(
-      target.todos.map((item) => item.id),
-      todo.id,
-      target.todos.length,
-    );
-    const ok = await onMove(todo, { columnId: targetId, orderedIds, changedColumn: columnOf(todo) !== targetId });
-    if (ok) showToast(`Moved to ${nameOf(target)}`, todo.title);
+    const ids = target.todos.map((item) => item.id);
+    const orderedIds = orderWithMoved(ids, todo.id, step ? ids.indexOf(todo.id) + step : ids.length);
+    const saving = onMove(todo, { columnId: target.id, orderedIds, changedColumn: columnOf(todo) !== target.id });
+    focusMoveButton(todo.id);
+    const ok = await saving;
+    if (ok && !step) showToast(`Moved to ${nameOf(target)}`, todo.title);
+  };
+
+  // A card that changes column is re-mounted, so its "Move to..." button (which
+  // had focus) disappears. Once the screen has updated, put focus back on the
+  // moved card's button so keyboard and screen-reader users don't lose their place.
+  const focusMoveButton = (todoId: string) => {
+    requestAnimationFrame(() => {
+      rootRef.current
+        ?.querySelector<HTMLButtonElement>(`[data-todo-id="${todoId}"] [aria-haspopup="menu"]`)
+        ?.focus();
+    });
   };
 
   return (
@@ -114,7 +128,7 @@ export function TodoDndColumns({ label, columns, today, habits, onMove, onEdit, 
       onDragEnd={onDragEnd}
       accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
     >
-      <div className={layout === "week" ? styles.week : styles.board} role="group" aria-label={label}>
+      <div ref={rootRef} className={layout === "week" ? styles.week : styles.board} role="group" aria-label={label}>
         {columns.map((column) => (
           <TodoDndColumn
             key={columnDropId(column.id)}

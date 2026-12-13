@@ -49,7 +49,7 @@ export function TodoCard({ todo, columnId, today, habits, targets, onMoveTo, onE
     .join(" ");
 
   return (
-    <li ref={setNodeRef} className={className} style={dragStyle} aria-busy={pending || undefined}>
+    <li ref={setNodeRef} className={className} style={dragStyle} aria-busy={pending || undefined} data-todo-id={todo.id}>
       <button
         ref={setActivatorNodeRef}
         type="button"

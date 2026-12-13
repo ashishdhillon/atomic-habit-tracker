@@ -4,6 +4,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { ReactNode } from "react";
 
+import { isOpenStatus } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
 
 import styles from "./TodoDndColumn.module.css";
@@ -25,6 +26,24 @@ export interface TodoColumnSpec {
 
 /** The droppable id for a column (prefixed so it can never clash with a todo id). */
 export const columnDropId = (columnId: string) => `column:${columnId}`;
+
+/** "Move to..." choices that reorder a card one place within its own column. */
+export const MOVE_UP = "step:up";
+export const MOVE_DOWN = "step:down";
+
+/**
+ * Up/down choices for the card at `index`, so touch and keyboard users can
+ * reorder without dragging. Only open cards are ranked (done cards are sorted
+ * by completion), so a step is offered only when the neighbour is open too.
+ */
+function stepTargets(todos: readonly Todo[], index: number): MoveTarget[] {
+  const open = (todo: Todo | undefined) => todo !== undefined && isOpenStatus(todo.status);
+  if (!open(todos[index])) return [];
+  const steps: MoveTarget[] = [];
+  if (open(todos[index - 1])) steps.push({ id: MOVE_UP, label: "Move up" });
+  if (open(todos[index + 1])) steps.push({ id: MOVE_DOWN, label: "Move down" });
+  return steps;
+}
 
 interface TodoDndColumnProps {
   column: TodoColumnSpec;
@@ -64,14 +83,14 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
       </header>
       <SortableContext id={column.id} items={column.todos.map((todo) => todo.id)} strategy={verticalListSortingStrategy}>
         <ul className={styles.cards}>
-          {column.todos.map((todo) => (
+          {column.todos.map((todo, index) => (
             <TodoCard
               key={todo.id}
               todo={todo}
               columnId={column.id}
               today={today}
               habits={habits}
-              targets={targets}
+              targets={[...stepTargets(column.todos, index), ...targets]}
               onMoveTo={(targetId) => onMoveTo(todo, targetId)}
               onEdit={onEdit}
             />

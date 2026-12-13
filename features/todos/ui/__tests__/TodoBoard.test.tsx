@@ -130,6 +130,76 @@ describe("TodoBoard", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it("closes the menu on Tab without trapping focus", () => {
+    // Given: an open Move to menu
+    renderBoard([testTodo({ id: "a", title: "Stretch" })]);
+    const trigger = screen.getByRole("button", { name: 'Move "Stretch" to…' });
+    fireEvent.click(trigger);
+
+    // When: Tab is pressed on a choice
+    const notCancelled = fireEvent.keyDown(screen.getAllByRole("menuitem")[0], { key: "Tab" });
+
+    // Then: the menu closes, focus sits on the trigger and the browser's Tab is not blocked
+    expect(notCancelled).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("reorders a card one place within its column without dragging", () => {
+    // Given: two open cards in To do and one done card
+    const placeTodo = vi.fn(async () => true);
+    renderBoard(
+      [
+        testTodo({ id: "a", title: "First", position: 0 }),
+        testTodo({ id: "b", title: "Second", position: 1 }),
+        testTodo({ id: "d", title: "Finished", status: "done", completedOn: TODAY }),
+      ],
+      { placeTodo },
+    );
+
+    // When: the user opens the menu on the second card
+    fireEvent.click(screen.getByRole("button", { name: 'Move "Second" to…' }));
+    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+    // Then: it offers Move up (not Move down, it is last) before the other columns
+    expect(items).toEqual(["Move up", "Doing", "Done"]);
+
+    // When: Move up is picked / Then: To do is saved as Second, First without a status change
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
+    expect(placeTodo).toHaveBeenCalledWith("b", null, ["b", "a"]);
+
+    // And: done cards (sorted by completion) are never offered a step
+    fireEvent.click(screen.getByRole("button", { name: 'Move "Finished" to…' }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["To do", "Doing"]);
+  });
+
+  it("puts focus on the moved card's Move to button in its new column", async () => {
+    // Given: a card in To do whose move re-renders it into Doing
+    const todo = testTodo({ id: "a", title: "Stretch" });
+    const context = testStoreContext({ todos: [todo] });
+    const view = (todos: Todo[]) => (
+      <StoreContextProvider value={context}>
+        <TodoBoard todos={todos} today={TODAY} habits={[]} onEdit={vi.fn()} />
+      </StoreContextProvider>
+    );
+    const { rerender } = render(view([todo]));
+    context.placeTodo = vi.fn(async () => {
+      rerender(view([{ ...todo, status: "doing" }]));
+      return true;
+    });
+    rerender(view([todo]));
+
+    // When: the user moves it to Doing from the menu
+    fireEvent.click(screen.getByRole("button", { name: 'Move "Stretch" to…' }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Doing" }));
+
+    // Then: focus lands on the card's Move to button inside Doing
+    await waitFor(() => {
+      const moved = within(column("Doing")).getByRole("button", { name: 'Move "Stretch" to…' });
+      expect(document.activeElement).toBe(moved);
+    });
+  });
+
   it("opens the editor from a card", () => {
     // Given: a card
     const todo = testTodo({ id: "a", title: "Stretch" });
