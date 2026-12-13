@@ -108,6 +108,10 @@ export interface StoreState {
   deletePet: (petId: string) => Promise<void>;
   /** The user's todos (open, plus recently done). */
   todos: Todo[];
+  /** Read-only: done todos completed before `todoHistoryStart`, counted per identity label. */
+  olderTodoIdentityCounts: Record<string, number>;
+  /** Read-only: the first completion day the snapshot loaded, or null if unknown. */
+  todoHistoryStart: string | null;
   /**
    * Todo mutations (optimistic, see `features/todos/store.ts`). Each resolves
    * `true` once the server saved the change, `false` after a refusal or error
@@ -267,4 +271,11 @@ export interface StoreSnapshot {
   petFeedsUsedToday?: number;
   /** Open todos plus todos completed in the last 30 days. Optional so older backups still parse. */
   todos?: Todo[];
+  /**
+   * Done todos completed before `todoHistoryStart`, counted per identity label,
+   * so identity totals stay all-time even though old todos are not loaded.
+   */
+  olderTodoIdentityCounts?: Record<string, number>;
+  /** The first completion day included in `todos`; older done todos are "history". */
+  todoHistoryStart?: string;
 }

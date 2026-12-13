@@ -42,7 +42,15 @@ import { todoRefusalMessage } from "./model/todo-refusals";
 
 export type TodosSlice = Pick<
   StoreState,
-  "todos" | "createTodo" | "updateTodo" | "moveTodo" | "completeTodo" | "reopenTodo" | "deleteTodo"
+  | "todos"
+  | "olderTodoIdentityCounts"
+  | "todoHistoryStart"
+  | "createTodo"
+  | "updateTodo"
+  | "moveTodo"
+  | "completeTodo"
+  | "reopenTodo"
+  | "deleteTodo"
 > & {
   /** Drop a todo from the list without a server call (the server already removed it). */
   forgetTodo: (id: string) => void;
@@ -54,8 +62,14 @@ const isRefusal = (result: { ok: boolean }): result is Refusal => !result.ok;
 
 let tempCounter = 0;
 
-export function useTodosSlice(snapshot: Pick<StoreSnapshot, "todos">, showToast: ShowToast): TodosSlice {
+export function useTodosSlice(
+  snapshot: Pick<StoreSnapshot, "todos" | "olderTodoIdentityCounts" | "todoHistoryStart">,
+  showToast: ShowToast,
+): TodosSlice {
   const [todos, setTodosState] = useState<Todo[]>(snapshot.todos ?? []);
+  // Summaries of older history from the server; they never change on the client.
+  const [olderTodoIdentityCounts] = useState<Record<string, number>>(snapshot.olderTodoIdentityCounts ?? {});
+  const [todoHistoryStart] = useState<string | null>(snapshot.todoHistoryStart ?? null);
   // A synchronous mirror of `todos`, so cap checks and rollbacks always see
   // the latest list even when several changes happen before React re-renders.
   const todosRef = useRef<Todo[]>(todos);
@@ -249,7 +263,18 @@ export function useTodosSlice(snapshot: Pick<StoreSnapshot, "todos">, showToast:
   );
 
   return useMemo(
-    () => ({ todos, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo, forgetTodo }),
-    [todos, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo, forgetTodo],
+    () => ({
+      todos,
+      olderTodoIdentityCounts,
+      todoHistoryStart,
+      createTodo,
+      updateTodo,
+      moveTodo,
+      completeTodo,
+      reopenTodo,
+      deleteTodo,
+      forgetTodo,
+    }),
+    [todos, olderTodoIdentityCounts, todoHistoryStart, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo, forgetTodo],
   );
 }

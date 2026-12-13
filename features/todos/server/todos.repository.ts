@@ -14,7 +14,6 @@ import "server-only";
 
 import { db as defaultDb } from "@/lib/db/client";
 import { validateDatabaseUrl } from "@/lib/db/config";
-import { dateAdd } from "@/lib/helpers";
 import { logger, redactUserId } from "@/lib/logger";
 import type { Todo } from "@/lib/types";
 
@@ -30,14 +29,12 @@ import {
   toTodo,
   todoInclude,
 } from "./todo-records";
+import { doneHistoryStart } from "./todo-history.repository";
 import type { CreateTodoResult, DeleteTodoResult, UpdateTodoResult } from "./todo-results";
 
 type DbClient = typeof defaultDb;
 
 const log = logger.child({ module: "repo.todos" });
-
-/** How many days of completed todos the store snapshot loads. */
-export const DONE_HISTORY_DAYS = 30;
 
 /**
  * The user's open todos plus todos completed in the last `DONE_HISTORY_DAYS`
@@ -46,7 +43,8 @@ export const DONE_HISTORY_DAYS = 30;
 export async function listTodos(userId: string, today: string, db: DbClient = defaultDb): Promise<Todo[]> {
   log.debug("Listing todos", { event: "repo.todo.list", userId: redactUserId(userId) });
   validateDatabaseUrl();
-  const doneSince = dateAdd(today, -DONE_HISTORY_DAYS);
+  // How many days of completed todos the store snapshot loads lives with the history queries.
+  const doneSince = doneHistoryStart(today);
 
   const records = await db.todo.findMany({
     where: {

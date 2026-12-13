@@ -23,7 +23,7 @@ import {
   listWeeklyReviews,
 } from "@/features/reflection/server";
 import { getPreferences } from "@/features/settings/server";
-import { listTodos } from "@/features/todos/server";
+import { countOlderDoneTodosByIdentity, doneHistoryStart, listTodos } from "@/features/todos/server";
 import type { StoreSnapshot } from "@/lib/types";
 
 type DbClient = typeof defaultDb;
@@ -45,7 +45,7 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
   const now = Date.now();
   const petsDateKey = todayKey();
 
-  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedToday, todos] = await Promise.all([
+  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedToday, todos, olderTodoIdentityCounts] = await Promise.all([
     listHabits(userId, db),
     listJournalEntries(userId, db),
     getIdentity(userId, db),
@@ -58,6 +58,8 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     countFeedsUsedToday(userId, petsDateKey, db),
     // Open todos plus those completed in the last 30 days.
     listTodos(userId, petsDateKey, db),
+    // Done todos older than that window, only as per-identity counts.
+    countOlderDoneTodosByIdentity(userId, petsDateKey, db),
   ]);
 
   return {
@@ -72,5 +74,7 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     pets,
     petFeedsUsedToday,
     todos,
+    olderTodoIdentityCounts,
+    todoHistoryStart: doneHistoryStart(petsDateKey),
   };
 }

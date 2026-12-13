@@ -1,7 +1,7 @@
 "use client";
 
 import { Fingerprint } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
 import { PageHeader, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
@@ -20,7 +20,13 @@ import styles from "./IdentityView.module.css";
  * habits, weekly vote trend and the weekly reviews linked to it.
  */
 export function IdentityView() {
-  const { habits, identity, setIdentity, weeklyReviews, todos, streak } = useStoreContext();
+  const { habits, identity, setIdentity, weeklyReviews, todos, olderTodoIdentityCounts, todoHistoryStart, streak } =
+    useStoreContext();
+  // Todos completed before the loaded ones still count towards each identity.
+  const olderTodos = useMemo(
+    () => ({ counts: olderTodoIdentityCounts, before: todoHistoryStart }),
+    [olderTodoIdentityCounts, todoHistoryStart],
+  );
 
   useEffect(() => {
     clientLogger.info("Page viewed", { page: "identity" });
@@ -56,7 +62,13 @@ export function IdentityView() {
           </div>
         </TabPanel>
         <TabPanel value="progress">
-          <IdentityProgress habits={habits} reviews={weeklyReviews} todos={todos} streak={streak} />
+          <IdentityProgress
+            habits={habits}
+            reviews={weeklyReviews}
+            todos={todos}
+            olderTodos={olderTodos}
+            streak={streak}
+          />
         </TabPanel>
       </Tabs>
     </div>

@@ -27,7 +27,11 @@ describe("store snapshot composition", () => {
       pet: { findMany: vi.fn(async () => []) },
       petFeedLog: { aggregate: vi.fn(async () => ({ _sum: { amount: null } })) },
       todo: {
-        findMany: vi.fn(async () => [
+        findMany: vi.fn(async (args: { where: { completedOn?: { lt: string } } }) =>
+          // The older-history query (completed before the window) only needs identity labels.
+          args.where.completedOn?.lt
+            ? [{ identities: ["a runner"] }, { identities: ["a runner", "a reader"] }]
+            : [
           {
             id: "todo_1",
             title: "Lay out running kit",
@@ -46,7 +50,8 @@ describe("store snapshot composition", () => {
             updatedAt: new Date("2030-01-01T00:00:00.000Z"),
             habits: [{ habitId: "habit_1" }],
           },
-        ]),
+        ],
+        ),
       },
       userPreference: {
         upsert: vi.fn(async () => ({
@@ -67,6 +72,9 @@ describe("store snapshot composition", () => {
       completedLessons: [2],
       identity: { statement: "I show up" },
       todos: [{ id: "todo_1", habitIds: ["habit_1"], createdAt: "2030-01-01T00:00:00.000Z" }],
+      // Done todos older than the loaded window arrive only as per-identity counts.
+      olderTodoIdentityCounts: { "a runner": 2, "a reader": 1 },
+      todoHistoryStart: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     // Todos are loaded for this user only: open ones plus recently completed ones.
     expect(db.todo.findMany).toHaveBeenCalledWith(
@@ -75,6 +83,13 @@ describe("store snapshot composition", () => {
           userId: "user_1",
           OR: [{ status: { not: "done" } }, { status: "done", completedOn: { gte: expect.any(String) } }],
         },
+      }),
+    );
+    // And the older counts use the very same cutoff day, so no todo is counted in both.
+    const snapshot = await getStoreSnapshot("user_1", "2030-01-01", db as never);
+    expect(db.todo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user_1", status: "done", completedOn: { lt: snapshot.todoHistoryStart } },
       }),
     );
   });

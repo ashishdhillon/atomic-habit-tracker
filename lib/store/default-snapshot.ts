@@ -34,4 +34,5 @@ export const defaultSnapshot: StoreSnapshot = {
   pets: [],
   petFeedsUsedToday: 0,
   todos: [],
+  olderTodoIdentityCounts: {},
 };

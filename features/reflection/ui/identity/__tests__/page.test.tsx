@@ -11,6 +11,8 @@ const storeMock = vi.hoisted(() => ({
   setIdentity: vi.fn(),
   weeklyReviews: [] as WeeklyReview[],
   todos: [] as Todo[],
+  olderTodoIdentityCounts: {} as Record<string, number>,
+  todoHistoryStart: null as string | null,
   streak: vi.fn(() => 4),
 }));
 
@@ -33,6 +35,8 @@ afterEach(() => {
   storeMock.habits = [];
   storeMock.weeklyReviews = [];
   storeMock.todos = [];
+  storeMock.olderTodoIdentityCounts = {};
+  storeMock.todoHistoryStart = null;
   storeMock.identity = { statement: "I show up", values: ["Curious", "Calm"] };
 });
 
@@ -199,6 +203,22 @@ describe("IdentityView", () => {
       const card = within(screen.getByRole("region", { name: "I am a runner" }));
       expect(card.getByText("2 todos done")).toBeTruthy();
       expect(card.getByText("3").closest("p")?.textContent).toBe("3 votes");
+    });
+
+    it("includes todos done before the loaded 30 days in the total", () => {
+      // Given: one recent done runner todo and 4 older ones counted by the server
+      storeMock.habits = [habitWithVotes("r", "a runner", 3)];
+      storeMock.todos = [testTodo({ id: "t1", status: "done", completedOn: todayKey(), identities: ["a runner"] })];
+      storeMock.olderTodoIdentityCounts = { "a runner": 4 };
+      storeMock.todoHistoryStart = dateAdd(todayKey(), -30);
+      render(<IdentityView />);
+
+      // When: the user opens the Progress tab
+      fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
+
+      // Then: the card shows all 5 todos done
+      const card = within(screen.getByRole("region", { name: "I am a runner" }));
+      expect(card.getByText("5 todos done")).toBeTruthy();
     });
 
     it("invites creating a habit when there are no identities yet", () => {      // Given: no habits or reviews

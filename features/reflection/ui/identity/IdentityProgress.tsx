@@ -9,7 +9,11 @@ import { identityClaim } from "@/features/habits";
 import { fmt, todayKey } from "@/lib/helpers";
 import type { Habit, Todo, WeeklyReview } from "@/lib/types";
 
-import { buildIdentityProgress, type IdentityProgress as Progress } from "../../model/identity-progress";
+import {
+  buildIdentityProgress,
+  type IdentityProgress as Progress,
+  type OlderTodoCounts,
+} from "../../model/identity-progress";
 import styles from "./IdentityProgress.module.css";
 
 interface IdentityProgressProps {
@@ -17,11 +21,14 @@ interface IdentityProgressProps {
   reviews: WeeklyReview[];
   /** All todos; only completed ones linked to an identity are counted. */
   todos?: readonly Todo[];
+  /** Done todos older than the loaded ones, counted per identity by the server. */
+  olderTodos?: OlderTodoCounts;
   streak: (habit: Habit) => number;
 }
 
 // A stable empty list, so the memo below doesn't recompute on every render.
 const EMPTY_TODOS: readonly Todo[] = [];
+const NO_OLDER_TODOS: OlderTodoCounts = { counts: {}, before: null };
 
 const votesLabel = (votes: number) => `${votes} ${votes === 1 ? "vote" : "votes"}`;
 const todosDoneLabel = (count: number) => `${count} ${count === 1 ? "todo" : "todos"} done`;
@@ -121,10 +128,10 @@ function IdentityCard({ item, streak }: { item: Progress; streak: (habit: Habit)
  * trend over the last 8 weeks, and the weekly reviews that selected it, so
  * identity development can be reviewed over time.
  */
-export function IdentityProgress({ habits, reviews, todos = EMPTY_TODOS, streak }: IdentityProgressProps) {
+export function IdentityProgress({ habits, reviews, todos = EMPTY_TODOS, olderTodos = NO_OLDER_TODOS, streak }: IdentityProgressProps) {
   const progress = useMemo(
-    () => buildIdentityProgress(habits, reviews, todayKey(), 8, todos),
-    [habits, reviews, todos],
+    () => buildIdentityProgress(habits, reviews, todayKey(), 8, todos, olderTodos),
+    [habits, reviews, todos, olderTodos],
   );
 
   if (progress.length === 0) {

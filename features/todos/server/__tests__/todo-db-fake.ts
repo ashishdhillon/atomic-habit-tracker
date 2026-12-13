@@ -80,9 +80,11 @@ function matches(row: FakeTodoRow, where: Where): boolean {
     if (key === "OR") return (condition as Where[]).some((part) => matches(row, part));
     const value = row[key as keyof FakeTodoRow];
     if (condition && typeof condition === "object" && !(condition instanceof Date)) {
-      const ops = condition as { not?: unknown; gte?: string };
+      const ops = condition as { not?: unknown; gte?: string; lt?: string; in?: unknown[] };
       if ("not" in ops) return value !== ops.not;
       if ("gte" in ops) return value !== null && String(value) >= String(ops.gte);
+      if ("lt" in ops) return value !== null && String(value) < String(ops.lt);
+      if ("in" in ops) return (ops.in ?? []).includes(value);
     }
     return value === condition;
   });
