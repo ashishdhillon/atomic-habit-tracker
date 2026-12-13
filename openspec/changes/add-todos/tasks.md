@@ -42,12 +42,12 @@
 
 ## 5. Integrations
 
-- [ ] 5.1 In the pet slice, add `FOOD_PER_TODO`, `MAX_TODO_FOOD_PER_DAY`, `todosCompleted` in `earnedFoodFrom()`, and the `countEarnedFoodToday()` todo count. Update the `atomic-habit-pet-ecosystem` skill's food economy. Verify with food model and repository tests (under, at and over the cap; reopen withdraws).
-- [ ] 5.2 Extend `buildIdentityProgress()` with `todosDone`, and show "N todos done" on `IdentityProgress` cards. Verify with model and identity page tests showing the vote totals unchanged.
-- [ ] 5.3 Add a "Related todos" section to the habit detail page. Verify with a habit detail UI test.
-- [ ] 5.4 Add "Turn into habit" for recurring todos: `/habits/new?fromTodo=<id>` pre-fill, and `fromTodoId` on `createHabitAction`, which deletes the todo after the habit is created. Verify with tests for both cases, under the habit cap and at it.
-- [ ] 5.5 Add todos to backup: envelope (default `[]`), export and import, skipping past the caps and counting the skipped rows. Verify with backup envelope, export and import tests, including an older backup without todos.
-- [ ] 5.6 Seed sample todos in `scripts/local-db.ps1`. Verify that `npm run db:setup` seeds them locally.
+- [x] 5.1 In the pet slice, add `FOOD_PER_TODO`, `MAX_TODO_FOOD_PER_DAY`, `todosCompleted` in `earnedFoodFrom()`, and the `countEarnedFoodToday()` todo count. Update the `atomic-habit-pet-ecosystem` skill's food economy. Verify with food model and repository tests (under, at and over the cap; reopen withdraws).
+- [x] 5.2 Extend `buildIdentityProgress()` with `todosDone`, and show "N todos done" on `IdentityProgress` cards. Verify with model and identity page tests showing the vote totals unchanged.
+- [x] 5.3 Add a "Related todos" section to the habit detail page. Verify with a habit detail UI test.
+- [x] 5.4 Add "Turn into habit" for recurring todos: `/habits/new?fromTodo=<id>` pre-fill, and `fromTodoId` on `createHabitAction`, which deletes the todo after the habit is created. Verify with tests for both cases, under the habit cap and at it.
+- [x] 5.5 Add todos to backup: envelope (default `[]`), export and import, skipping past the caps and counting the skipped rows. Verify with backup envelope, export and import tests, including an older backup without todos.
+- [x] 5.6 Seed sample todos in `scripts/local-db.ps1`. Verify that `npm run db:setup` seeds them locally.
 
 ## 6. Docs and final gate
 
