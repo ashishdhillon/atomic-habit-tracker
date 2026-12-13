@@ -1,14 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { dateAdd, todayKey } from "@/lib/helpers";
-import type { FormationVerdict, Habit } from "@/lib/types";
+import { testTodo } from "@/lib/test/fixtures";
+import type { FormationVerdict, Habit, Todo } from "@/lib/types";
 
 const routerMock = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
 
 const storeMock = vi.hoisted(() => ({
   habits: [] as Habit[],
   formationVerdicts: [] as FormationVerdict[],
+  todos: [] as Todo[],
   streak: vi.fn(() => 4),
   longestStreak: vi.fn(() => 9),
   completionRate: vi.fn(() => 0.5),
@@ -61,6 +63,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   storeMock.formationVerdicts = [];
+  storeMock.todos = [];
 });
 
 describe("HabitDetail", () => {
@@ -184,5 +187,42 @@ describe("HabitDetail", () => {
     expect(screen.getByRole("heading", { name: "Habit not found." })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(routerMock.back).toHaveBeenCalled();
+  });
+});
+
+describe("HabitDetail related todos", () => {
+  it("lists open and recently done todos linked to the habit, each linking to /todos", () => {
+    // Given: a habit with an open overdue linked todo, a done linked todo and an unlinked todo
+    const today = todayKey();
+    storeMock.habits = [makeHabit()];
+    storeMock.todos = [
+      testTodo({ id: "t1", title: "Buy a reading lamp", habitIds: ["habit_1"], dueDate: dateAdd(today, -1) }),
+      testTodo({ id: "t2", title: "Return library books", habitIds: ["habit_1"], status: "done", completedOn: today }),
+      testTodo({ id: "t3", title: "Fix the bike", habitIds: ["habit_other"] }),
+    ];
+
+    // When: the detail page renders
+    render(<HabitDetail />);
+
+    // Then: only the linked todos are listed, linking to /todos, and the overdue one is flagged
+    const section = within(screen.getByRole("region", { name: "Related todos" }));
+    expect(section.getByRole("link", { name: "Buy a reading lamp" }).getAttribute("href")).toBe("/todos");
+    expect(section.getByRole("link", { name: "Return library books" }).getAttribute("href")).toBe("/todos");
+    expect(section.queryByText("Fix the bike")).toBeNull();
+    expect(section.getByText("Overdue")).toBeTruthy();
+  });
+
+  it("explains when no todos are linked to the habit", () => {
+    // Given: a habit and only a todo linked to a different habit
+    storeMock.habits = [makeHabit()];
+    storeMock.todos = [testTodo({ id: "t3", title: "Fix the bike", habitIds: ["habit_other"] })];
+
+    // When: the detail page renders
+    render(<HabitDetail />);
+
+    // Then: the section shows its empty-state line
+    const section = within(screen.getByRole("region", { name: "Related todos" }));
+    expect(section.getByText("No todos are linked to this habit yet.")).toBeTruthy();
+    expect(section.queryByRole("link")).toBeNull();
   });
 });

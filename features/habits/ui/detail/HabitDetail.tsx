@@ -16,6 +16,7 @@ import { DetailStats } from "./DetailStats";
 import { formationStatus } from "./formation";
 import { HabitEditPanel, type HabitSentencePatch } from "./HabitEditPanel";
 import { OverviewTab } from "./OverviewTab";
+import { RelatedTodos } from "./RelatedTodos";
 import styles from "./HabitDetail.module.css";
 import { isDone as isDayDone } from "../../model/metrics";
 
@@ -187,6 +188,7 @@ export function HabitDetail() {
         </TabList>
         <TabPanel value="overview">
           <OverviewTab key={habit.id} habit={habit} onPatch={savePatch} onOpenContract={() => setShowContract(true)} />
+          <RelatedTodos habitId={habit.id} todos={store.todos} today={today} />
         </TabPanel>
         <TabPanel value="journal">
           <HabitJournalStream habit={habit} onSaveEntry={saveEntry} onClearEntry={clearEntry} />
