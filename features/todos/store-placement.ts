@@ -16,6 +16,10 @@
  * queue for all cards). Each one works out the column order to save when its
  * turn comes, from what is on screen at that moment, so a quick second drag
  * is never overwritten by an older order that finishes saving later.
+ *
+ * When a save fails, only that placement's cards go back to their saved
+ * numbers, and only those no later waiting placement also covers (that later
+ * one saves what is on screen then, or puts the cards back itself if it fails).
  */
 
 import { useCallback, useRef, type MutableRefObject } from "react";
@@ -35,9 +39,9 @@ export function useTodoPlacement(options: {
   showToast: ShowToast;
 }) {
   const { todosRef, setTodos, moveTodo, showToast } = options;
-  // The tail of the placement queue and how many placements are waiting or running.
+  // The tail of the placement queue, and the cards each waiting or running placement covers, oldest first.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const waiting = useRef(0);
+  const pending = useRef<Array<ReadonlySet<string>>>([]);
   // Positions shown on screen but not saved yet (latest drop wins), and the last saved ones.
   const intended = useRef(new Map<string, number>());
   const confirmed = useRef(new Map<string, number>());
@@ -72,14 +76,18 @@ export function useTodoPlacement(options: {
 
   /** Save one placement when its turn in the queue comes. */
   const save = useCallback(
-    async (id: string, move: TodoMove | null, columnIds: string[]) => {
-      // Only if nothing newer is waiting do failed cards go back to their saved numbers.
+    async (id: string, move: TodoMove | null, columnIds: string[], covered: ReadonlySet<string>) => {
+      // Failed cards go back to their saved numbers, except those a later waiting placement covers.
       const undo = (keep?: string) => {
-        if (waiting.current > 1) return;
+        const later = pending.current.slice(pending.current.indexOf(covered) + 1);
+        const revert = new Set(
+          [...covered].filter((todoId) => todoId !== keep && !later.some((cards) => cards.has(todoId))),
+        );
+        for (const todoId of revert) intended.current.delete(todoId);
         setTodos((current) =>
           current.map((todo) => {
             const position = confirmed.current.get(todo.id);
-            return position === undefined || todo.id === keep ? todo : { ...todo, position };
+            return position === undefined || !revert.has(todo.id) ? todo : { ...todo, position };
           }),
         );
       };
@@ -128,7 +136,7 @@ export function useTodoPlacement(options: {
       }
 
       // Remember the saved numbers (first time a card is touched) so a failed save can put it back.
-      if (waiting.current === 0) {
+      if (pending.current.length === 0) {
         intended.current.clear();
         confirmed.current.clear();
       }
@@ -139,12 +147,13 @@ export function useTodoPlacement(options: {
       orderedIds.forEach((todoId, index) => intended.current.set(todoId, index));
       setTodos((current) => applyTodoOrder(current, orderedIds));
 
-      waiting.current += 1;
+      const covered: ReadonlySet<string> = new Set(orderedIds);
+      pending.current.push(covered);
       const run = async () => {
         try {
-          return await save(id, move, orderedIds);
+          return await save(id, move, orderedIds, covered);
         } finally {
-          waiting.current -= 1;
+          pending.current = pending.current.filter((cards) => cards !== covered);
         }
       };
       const result = queue.current.then(run, run);

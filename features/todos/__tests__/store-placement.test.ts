@@ -163,4 +163,65 @@ describe("todos store: placing a card", () => {
     expect(vi.mocked(reorderTodosAction).mock.calls.at(-1)?.[0]).toEqual(["d", "a"]);
     expect(vi.mocked(reorderTodosAction).mock.calls.every(([ids]) => ids.join() === "d,a")).toBe(true);
   });
+
+  describe("when a reorder fails while another is waiting", () => {
+    /** To do holds a, b, c and Doing holds d, e, each in that order. */
+    const board = () => [
+      ...["a", "b", "c"].map((id, position) => testTodo({ id, position })),
+      ...["d", "e"].map((id, position) => testTodo({ id, status: "doing", position })),
+    ];
+
+    it("puts the failed column back even when the waiting one is a different column", async () => {
+      // Given: the To do reorder will fail slowly; the Doing reorder will succeed
+      let failFirst!: (error: Error) => void;
+      vi.mocked(reorderTodosAction).mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+      const { result } = renderSlice(board());
+
+      // When: c is dropped above a, then (while that saves) e is dropped above d
+      let first!: Promise<boolean>;
+      let second!: Promise<boolean>;
+      await act(async () => {
+        first = result.current.placeTodo("c", null, ["c", "a", "b"]);
+      });
+      await act(async () => {
+        second = result.current.placeTodo("e", null, ["e", "d"]);
+      });
+      await act(async () => {
+        failFirst(new Error("offline"));
+        await first;
+        await second;
+      });
+
+      // Then: To do is back to its saved order and Doing keeps its new one
+      expect(columnOrder(result.current.todos, "todo")).toEqual(["a", "b", "c"]);
+      expect(columnOrder(result.current.todos, "doing")).toEqual(["e", "d"]);
+      expect(vi.mocked(reorderTodosAction).mock.calls.at(-1)?.[0]).toEqual(["e", "d"]);
+    });
+
+    it("keeps a newer drop on the same column, which saves the order on screen", async () => {
+      // Given: the first To do reorder will fail slowly
+      let failFirst!: (error: Error) => void;
+      vi.mocked(reorderTodosAction).mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+      const { result } = renderSlice(board());
+
+      // When: c is dropped above a, then b is dropped at the very top
+      let first!: Promise<boolean>;
+      let second!: Promise<boolean>;
+      await act(async () => {
+        first = result.current.placeTodo("c", null, ["c", "a", "b"]);
+      });
+      await act(async () => {
+        second = result.current.placeTodo("b", null, ["b", "c", "a"]);
+      });
+      await act(async () => {
+        failFirst(new Error("offline"));
+        await first;
+        await second;
+      });
+
+      // Then: the newer drop stays on screen and is what gets saved
+      expect(columnOrder(result.current.todos, "todo")).toEqual(["b", "c", "a"]);
+      expect(vi.mocked(reorderTodosAction).mock.calls.at(-1)?.[0]).toEqual(["b", "c", "a"]);
+    });
+  });
 });
