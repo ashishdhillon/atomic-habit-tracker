@@ -23,6 +23,7 @@ import {
   todoIdSchema,
   todoMoveSchema,
   todoOpenStatusSchema,
+  todoReorderSchema,
   todoUpdateSchema,
   type TodoCreateInput,
   type TodoDonePageInput,
@@ -38,6 +39,7 @@ import {
   listDoneTodos,
   moveTodo,
   reopenTodo,
+  reorderTodos,
   updateTodo,
   type CompleteTodoResult,
   type CreateTodoResult,
@@ -45,6 +47,7 @@ import {
   type DonePage,
   type MoveTodoResult,
   type ReopenTodoResult,
+  type ReorderTodosResult,
   type UpdateTodoResult,
 } from "./server";
 
@@ -103,6 +106,20 @@ export async function completeTodoAction(todoId: string, dateKey?: string): Prom
   const id = todoIdSchema.parse(todoId);
   log.info("Completing todo", { event: "todo.completed", userId: redactUserId(userId), todoId: id });
   const result = await completeTodo(userId, id, completionDay(dateKey));
+  revalidateOnSuccess(result);
+  return result;
+}
+
+/**
+ * Save a Board/Week column's new card order after a drag or "Move to...":
+ * each id's place in the list becomes its position. Ids that are not the
+ * user's are ignored.
+ */
+export async function reorderTodosAction(ids: string[]): Promise<ReorderTodosResult> {
+  const userId = await requireUserId();
+  const orderedIds = todoReorderSchema.parse(ids);
+  log.info("Reordering todos", { event: "todo.reordered", userId: redactUserId(userId), count: orderedIds.length });
+  const result = await reorderTodos(userId, orderedIds);
   revalidateOnSuccess(result);
   return result;
 }

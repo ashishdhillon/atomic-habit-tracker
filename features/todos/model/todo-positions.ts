@@ -1,35 +1,28 @@
 /**
  * Where a todo lands when it is dragged or "moved to" a column on the Board or
- * Week view. Positions are whole numbers that only need to sort correctly, so
- * we pick a number between the neighbours instead of renumbering every card.
+ * Week view. After every move the whole target column is renumbered 0, 1, 2...
+ * in its new display order (see `reorderTodosAction`), so two cards can never
+ * share a number and end up in the wrong order.
  */
 
 import type { Todo } from "@/lib/types";
 
-/** Highest position the server accepts (see the move contract). */
-export const MAX_POSITION = 100_000;
-
-const clamp = (value: number) => Math.min(MAX_POSITION, Math.max(0, value));
-
 /**
- * The position for a todo dropped at `index` in a column.
- * `column` is the column's todos in display order WITHOUT the moved todo.
- * - empty column: 0;
- * - at the end: one after the last card;
- * - at the top: one before the first card (never below 0);
- * - between two cards: halfway between them (or right after the upper card
- *   when there is no gap; ties fall back to creation order).
+ * A column's todo ids in their new order after `movedId` is placed at `index`.
+ * `columnIds` is the column in display order; if the moved todo is already in
+ * it, it is taken out first. `index` counts positions in the column WITHOUT it.
  */
-export function positionForDrop(column: readonly Pick<Todo, "position">[], index: number): number {
-  if (column.length === 0) return 0;
-  if (index >= column.length) return clamp(column[column.length - 1].position + 1);
-  if (index <= 0) return clamp(column[0].position - 1);
-  const above = column[index - 1].position;
-  const below = column[index].position;
-  return clamp(below - above > 1 ? Math.floor((above + below) / 2) : above + 1);
+export function orderWithMoved(columnIds: readonly string[], movedId: string, index: number): string[] {
+  const rest = columnIds.filter((id) => id !== movedId);
+  const at = Math.min(Math.max(index, 0), rest.length);
+  return [...rest.slice(0, at), movedId, ...rest.slice(at)];
 }
 
-/** The position for a todo added to the end of a column ("Move to..."). */
-export function positionAtEnd(column: readonly Pick<Todo, "position">[]): number {
-  return positionForDrop(column, column.length);
+/** Give each listed todo its index in `orderedIds` as its position; others are untouched. */
+export function applyTodoOrder(todos: readonly Todo[], orderedIds: readonly string[]): Todo[] {
+  const indexOf = new Map(orderedIds.map((id, index) => [id, index]));
+  return todos.map((todo) => {
+    const position = indexOf.get(todo.id);
+    return position === undefined || position === todo.position ? todo : { ...todo, position };
+  });
 }

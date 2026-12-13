@@ -24,7 +24,7 @@ interface TodoWeekProps {
  * keeps it in this week. Loaded on demand by TodosView.
  */
 export function TodoWeek({ todos, today, habits, onEdit }: TodoWeekProps) {
-  const { moveTodo } = useStoreContext();
+  const { placeTodo } = useStoreContext();
   const { weekStart, days, thisWeek } = groupForWeek(todos, today);
   const columns = [
     { id: WEEK_LANE_ID, title: "This week", caption: "no day yet", todos: thisWeek },
@@ -38,10 +38,12 @@ export function TodoWeek({ todos, today, habits, onEdit }: TodoWeekProps) {
     })),
   ];
 
-  const onMove = (todo: Todo, columnId: string, position: number) =>
-    columnId === WEEK_LANE_ID
-      ? moveTodo(todo.id, { dueDate: null, weekOf: weekStart, position })
-      : moveTodo(todo.id, { dueDate: columnId, position });
+  // A card that stays in its column is only reordered; otherwise its date changes too.
+  const onMove = (todo: Todo, drop: { columnId: string; orderedIds: string[]; changedColumn: boolean }) => {
+    const dateMove =
+      drop.columnId === WEEK_LANE_ID ? { dueDate: null, weekOf: weekStart } : { dueDate: drop.columnId };
+    return placeTodo(todo.id, drop.changedColumn ? dateMove : null, drop.orderedIds);
+  };
 
   return (
     <TodoDndColumns

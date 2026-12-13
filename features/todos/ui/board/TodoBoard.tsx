@@ -23,7 +23,7 @@ interface TodoBoardProps {
  * when this tab is opened.
  */
 export function TodoBoard({ todos, today, habits, onEdit }: TodoBoardProps) {
-  const { moveTodo } = useStoreContext();
+  const { placeTodo } = useStoreContext();
   const groups = groupForBoard(todos);
   const columns = STATUSES.map((status) => ({ id: status, title: STATUS_LABELS[status], todos: groups[status] }));
 
@@ -35,7 +35,9 @@ export function TodoBoard({ todos, today, habits, onEdit }: TodoBoardProps) {
       today={today}
       habits={habits}
       onEdit={onEdit}
-      onMove={(todo, columnId, position) => moveTodo(todo.id, { status: columnId as TodoStatus, position })}
+      onMove={(todo, drop) =>
+        placeTodo(todo.id, drop.changedColumn ? { status: drop.columnId as TodoStatus } : null, drop.orderedIds)
+      }
     />
   );
 }

@@ -29,3 +29,6 @@ export type MoveTodoResult =
   | TodoNotFound
   | TodoCapError
   | TodoNeedsDueDate;
+
+/** A column renumbering; `updated` is how many of the ids were the user's todos. */
+export type ReorderTodosResult = { ok: true; updated: number };

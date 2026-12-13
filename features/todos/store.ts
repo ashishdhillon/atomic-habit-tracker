@@ -40,6 +40,7 @@ import {
 } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
 import { useOlderDoneTodos } from "./store-older-done";
+import { useTodoPlacement } from "./store-placement";
 
 export type TodosSlice = Pick<
   StoreState,
@@ -52,6 +53,7 @@ export type TodosSlice = Pick<
   | "createTodo"
   | "updateTodo"
   | "moveTodo"
+  | "placeTodo"
   | "completeTodo"
   | "reopenTodo"
   | "deleteTodo"
@@ -216,6 +218,8 @@ export function useTodosSlice(
     [blockedByCap, changeTodo],
   );
 
+  const placeTodo = useTodoPlacement({ todosRef, setTodos, moveTodo, showToast });
+
   const completeTodo = useCallback(
     (id: string) => {
       const today = todayKey();
@@ -285,6 +289,7 @@ export function useTodosSlice(
       createTodo,
       updateTodo,
       moveTodo,
+      placeTodo,
       completeTodo,
       reopenTodo,
       deleteTodo,
@@ -300,6 +305,7 @@ export function useTodosSlice(
       createTodo,
       updateTodo,
       moveTodo,
+      placeTodo,
       completeTodo,
       reopenTodo,
       deleteTodo,

@@ -124,6 +124,12 @@ export const todoMoveSchema = z.object({
 });
 
 /**
+ * A column's todo ids in their new display order (at most 60, the most a
+ * column can hold). Repeated ids are dropped, keeping the first.
+ */
+export const todoReorderSchema = z.array(todoIdSchema).max(60).transform(dedupe);
+
+/**
  * A request for one page of older done todos ("Load older"). `before` is a
  * completion day; `afterId` continues within that day. Limit defaults to 30, max 50.
  */

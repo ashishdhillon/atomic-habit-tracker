@@ -11,6 +11,7 @@ import "server-only";
 export * from "./server/todo-backup.repository";
 export * from "./server/todo-history.repository";
 export * from "./server/todo-lifecycle.repository";
+export * from "./server/todo-order.repository";
 export { lockUserTodos } from "./server/todo-records";
 export * from "./server/todo-results";
 export * from "./server/todos.repository";

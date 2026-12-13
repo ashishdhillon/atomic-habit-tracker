@@ -126,6 +126,11 @@ export interface StoreState {
   createTodo: (draft: TodoDraft) => Promise<boolean>;
   updateTodo: (id: string, patch: TodoPatch) => Promise<boolean>;
   moveTodo: (id: string, move: TodoMove) => Promise<boolean>;
+  /**
+   * Board/Week placement: apply `move` (or none when the card stayed in its
+   * column), then renumber the target column to `orderedIds`.
+   */
+  placeTodo: (id: string, move: TodoMove | null, orderedIds: string[]) => Promise<boolean>;
   completeTodo: (id: string) => Promise<boolean>;
   reopenTodo: (id: string, status?: "todo" | "doing") => Promise<boolean>;
   deleteTodo: (id: string) => Promise<boolean>;

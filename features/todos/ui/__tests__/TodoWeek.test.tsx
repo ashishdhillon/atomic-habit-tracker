@@ -84,29 +84,29 @@ describe("TodoWeek", () => {
 
   it("sets the due date when a todo is moved onto a day", () => {
     // Given: a todo in the lane and one already on Friday at position 3
-    const moveTodo = vi.fn(async () => true);
+    const placeTodo = vi.fn(async () => true);
     renderWeek(
       [testTodo({ id: "l", title: "Some time", weekOf: MONDAY }), testTodo({ id: "f", title: "Friday", dueDate: "2030-01-11", position: 3 })],
-      { moveTodo },
+      { placeTodo },
     );
 
     // When: the lane todo is moved to Friday
     moveVia("Some time", "Fri Jan 11");
 
     // Then: it gets Friday's date and goes below the existing card
-    expect(moveTodo).toHaveBeenCalledWith("l", { dueDate: "2030-01-11", position: 4 });
+    expect(placeTodo).toHaveBeenCalledWith("l", { dueDate: "2030-01-11" }, ["f", "l"]);
   });
 
   it("clears the due date and keeps the week when a todo is moved onto the lane", () => {
     // Given: a todo due on Tuesday
-    const moveTodo = vi.fn(async () => true);
-    renderWeek([testTodo({ id: "t", title: "Tuesday task", dueDate: "2030-01-08" })], { moveTodo });
+    const placeTodo = vi.fn(async () => true);
+    renderWeek([testTodo({ id: "t", title: "Tuesday task", dueDate: "2030-01-08" })], { placeTodo });
 
     // When: it is moved to This week
     moveVia("Tuesday task", "This week");
 
     // Then: the date is cleared and it is allocated to this Monday's week
-    expect(moveTodo).toHaveBeenCalledWith("t", { dueDate: null, weekOf: MONDAY, position: 0 });
+    expect(placeTodo).toHaveBeenCalledWith("t", { dueDate: null, weekOf: MONDAY }, ["t"]);
   });
 
   it("highlights today's column", () => {

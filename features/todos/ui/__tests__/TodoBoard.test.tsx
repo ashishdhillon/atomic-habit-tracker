@@ -60,11 +60,11 @@ describe("TodoBoard", () => {
 
   it("moves a card to the bottom of another column with the Move to menu and confirms it", async () => {
     // Given: one card in To do and one already in Doing at position 4
-    const moveTodo = vi.fn(async () => true);
+    const placeTodo = vi.fn(async () => true);
     const showToast = vi.fn();
     renderBoard(
       [testTodo({ id: "a", title: "Stretch" }), testTodo({ id: "c", title: "Working", status: "doing", position: 4 })],
-      { moveTodo, showToast },
+      { placeTodo, showToast },
     );
 
     // When: the user opens "Move to..." on Stretch and picks Doing
@@ -72,37 +72,37 @@ describe("TodoBoard", () => {
     const menu = screen.getByRole("menu", { name: 'Move "Stretch" to' });
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Doing" }));
 
-    // Then: the store moves it below the existing card and a toast confirms it
-    expect(moveTodo).toHaveBeenCalledWith("a", { status: "doing", position: 5 });
+    // Then: the store moves it and renumbers Doing with it below the existing card, and a toast confirms it
+    expect(placeTodo).toHaveBeenCalledWith("a", { status: "doing" }, ["c", "a"]);
     await waitFor(() => expect(showToast).toHaveBeenCalledWith("Moved to Doing", "Stretch"));
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("completes a todo by moving it to Done", () => {
     // Given: an open todo
-    const moveTodo = vi.fn(async () => true);
-    renderBoard([testTodo({ id: "a", title: "Stretch" })], { moveTodo });
+    const placeTodo = vi.fn(async () => true);
+    renderBoard([testTodo({ id: "a", title: "Stretch" })], { placeTodo });
 
     // When: it is moved to Done
     fireEvent.click(screen.getByRole("button", { name: 'Move "Stretch" to…' }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Done" }));
 
     // Then: the store is asked to set its status to done (the server completes it)
-    expect(moveTodo).toHaveBeenCalledWith("a", { status: "done", position: 0 });
+    expect(placeTodo).toHaveBeenCalledWith("a", { status: "done" }, ["a"]);
   });
 
   it("does not confirm a move the server refused", async () => {
     // Given: the server refuses the move
-    const moveTodo = vi.fn(async () => false);
+    const placeTodo = vi.fn(async () => false);
     const showToast = vi.fn();
-    renderBoard([testTodo({ id: "a", title: "Stretch" })], { moveTodo, showToast });
+    renderBoard([testTodo({ id: "a", title: "Stretch" })], { placeTodo, showToast });
 
     // When: the user moves it
     fireEvent.click(screen.getByRole("button", { name: 'Move "Stretch" to…' }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Doing" }));
 
     // Then: no "Moved" toast (the store shows its own error toast)
-    await waitFor(() => expect(moveTodo).toHaveBeenCalled());
+    await waitFor(() => expect(placeTodo).toHaveBeenCalled());
     expect(showToast).not.toHaveBeenCalled();
   });
 
@@ -152,8 +152,8 @@ describe("TodoBoard keyboard dragging", () => {
 
   it("announces picking a card up with Space and cancelling with Escape, without moving it", async () => {
     // Given: a card on the board
-    const moveTodo = vi.fn(async () => true);
-    renderBoard([testTodo({ id: "a", title: "Stretch" })], { moveTodo });
+    const placeTodo = vi.fn(async () => true);
+    renderBoard([testTodo({ id: "a", title: "Stretch" })], { placeTodo });
     const handle = screen.getByRole("button", { name: 'Drag "Stretch"' });
 
     // When: the grip is focused and Space is pressed
@@ -174,6 +174,6 @@ describe("TodoBoard keyboard dragging", () => {
 
     // Then: the cancel is announced and nothing is saved
     expect(document.body.textContent).toContain('Moving "Stretch" was cancelled.');
-    expect(moveTodo).not.toHaveBeenCalled();
+    expect(placeTodo).not.toHaveBeenCalled();
   });
 });

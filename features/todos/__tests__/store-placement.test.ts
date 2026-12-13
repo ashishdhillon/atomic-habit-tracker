@@ -1,0 +1,92 @@
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { moveTodoAction, reorderTodosAction } from "@/features/todos/actions";
+import { useTodosSlice } from "@/features/todos/store";
+import { testTodo } from "@/lib/test/fixtures";
+import type { Todo } from "@/lib/types";
+
+/**
+ * Placing a card on the Board/Week: the column is renumbered on screen at
+ * once, the column change (if any) is saved, then the new order.
+ */
+
+vi.mock("@/features/todos/actions", () => ({
+  createTodoAction: vi.fn(),
+  updateTodoAction: vi.fn(),
+  moveTodoAction: vi.fn(),
+  completeTodoAction: vi.fn(),
+  reopenTodoAction: vi.fn(),
+  deleteTodoAction: vi.fn(),
+  listDoneTodosAction: vi.fn(),
+  reorderTodosAction: vi.fn(),
+}));
+
+function renderSlice(todos: Todo[]) {
+  return renderHook(() => useTodosSlice({ todos }, vi.fn()));
+}
+
+/** The ids of `status` todos sorted by position, as the board shows them. */
+const columnOrder = (todos: Todo[], status: Todo["status"]) =>
+  todos
+    .filter((todo) => todo.status === status)
+    .sort((left, right) => left.position - right.position)
+    .map((todo) => todo.id);
+
+describe("todos store: placing a card", () => {
+  beforeEach(() => {
+    vi.mocked(moveTodoAction).mockReset();
+    vi.mocked(reorderTodosAction).mockReset().mockResolvedValue({ ok: true, updated: 3 });
+  });
+
+  it("reorders within a column without a move and shows c, a, b straight away", async () => {
+    // Given: a, b, c all stored at position 0
+    const { result } = renderSlice(["a", "b", "c"].map((id) => testTodo({ id, position: 0 })));
+
+    // When: c is dropped above a
+    await act(() => result.current.placeTodo("c", null, ["c", "a", "b"]));
+
+    // Then: the column reads c, a, b, only the order is saved, and nothing is "moved"
+    expect(columnOrder(result.current.todos, "todo")).toEqual(["c", "a", "b"]);
+    expect(reorderTodosAction).toHaveBeenCalledWith(["c", "a", "b"]);
+    expect(moveTodoAction).not.toHaveBeenCalled();
+  });
+
+  it("saves the column change first, then the order", async () => {
+    // Given: a in To do and d in Doing
+    const a = testTodo({ id: "a" });
+    const d = testTodo({ id: "d", status: "doing", position: 4 });
+    const { result } = renderSlice([a, d]);
+    vi.mocked(moveTodoAction).mockResolvedValue({ ok: true, todo: { ...a, status: "doing", position: 0 }, next: null, removedNextId: null });
+
+    // When: a is dropped above d
+    await act(() => result.current.placeTodo("a", { status: "doing" }, ["a", "d"]));
+
+    // Then: the move carries a's new slot and runs before the reorder; Doing reads a, d
+    expect(moveTodoAction).toHaveBeenCalledWith("a", { status: "doing", position: 0 }, expect.any(String));
+    expect(vi.mocked(moveTodoAction).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(reorderTodosAction).mock.invocationCallOrder[0],
+    );
+    expect(columnOrder(result.current.todos, "doing")).toEqual(["a", "d"]);
+  });
+
+  it("puts every card back and skips the reorder when the move is refused", async () => {
+    // Given: the server refuses the move
+    const { result } = renderSlice([testTodo({ id: "a", position: 0 }), testTodo({ id: "d", status: "doing", position: 4 })]);
+    vi.mocked(moveTodoAction).mockResolvedValue({ ok: false, reason: "not_found" });
+
+    // When
+    let placed: boolean | undefined;
+    await act(async () => {
+      placed = await result.current.placeTodo("a", { status: "doing" }, ["a", "d"]);
+    });
+
+    // Then: original statuses and positions are back
+    expect(placed).toBe(false);
+    expect(result.current.todos).toEqual([
+      expect.objectContaining({ id: "a", status: "todo", position: 0 }),
+      expect.objectContaining({ id: "d", status: "doing", position: 4 }),
+    ]);
+    expect(reorderTodosAction).not.toHaveBeenCalled();
+  });
+});

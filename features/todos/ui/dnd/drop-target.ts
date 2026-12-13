@@ -1,10 +1,10 @@
 /**
  * Pure maths for drag-and-drop on the Board and Week views: given where a card
- * was dropped, work out the column it goes to and its new position. Kept apart
+ * was dropped, work out the column it goes to and that column's new order. Kept apart
  * from the React code so it can be unit tested without a browser.
  */
 
-import { positionForDrop } from "@/features/todos";
+import { orderWithMoved } from "@/features/todos";
 import type { Todo } from "@/lib/types";
 
 export interface DropColumn {
@@ -22,7 +22,10 @@ export interface DropOver {
 
 export interface DropResult {
   columnId: string;
-  position: number;
+  /** Where the card lands in the target column (0 = top). */
+  index: number;
+  /** Every todo id in the target column, in its new order (the moved card included). */
+  orderedIds: string[];
 }
 
 /**
@@ -46,5 +49,10 @@ export function resolveDrop(columns: readonly DropColumn[], activeId: string, ov
   const index = overIndex === -1 ? rest.length : overIndex;
 
   if (sameColumn && index === fromIndex) return null;
-  return { columnId: target.id, position: positionForDrop(rest, index) };
+  const orderedIds = orderWithMoved(
+    rest.map((todo) => todo.id),
+    activeId,
+    index,
+  );
+  return { columnId: target.id, index, orderedIds };
 }

@@ -14,7 +14,7 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useMemo } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
-import { positionAtEnd } from "@/features/todos";
+import { orderWithMoved } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
 
 import { resolveDrop, type DropOver } from "./drop-target";
@@ -27,8 +27,11 @@ interface TodoDndColumnsProps {
   columns: TodoColumnSpec[];
   today: string;
   habits: Habit[];
-  /** Save a move. Resolves true when the server accepted it. */
-  onMove: (todo: Todo, columnId: string, position: number) => Promise<boolean>;
+  /**
+   * Save a move: the target column, its todo ids in their new order, and
+   * whether the card left its old column. Resolves true when it was saved.
+   */
+  onMove: (todo: Todo, drop: { columnId: string; orderedIds: string[]; changedColumn: boolean }) => Promise<boolean>;
   onEdit: (todo: Todo) => void;
   layout: "board" | "week";
 }
@@ -81,17 +84,26 @@ export function TodoDndColumns({ label, columns, today, habits, onMove, onEdit, 
     onDragCancel: ({ active }) => `Moving "${titleOf(active.id)}" was cancelled.`,
   };
 
+  const columnOf = (todo: Todo) => columns.find((column) => column.todos.some((item) => item.id === todo.id))?.id;
+
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const todo = todoById.get(String(active.id));
     const drop = resolveDrop(columns, String(active.id), overOf(over));
-    if (todo && drop) void onMove(todo, drop.columnId, drop.position);
+    if (todo && drop) {
+      void onMove(todo, { columnId: drop.columnId, orderedIds: drop.orderedIds, changedColumn: columnOf(todo) !== drop.columnId });
+    }
   };
 
   // The "Move to..." menu puts the todo at the bottom of the chosen column.
   const onMoveTo = async (todo: Todo, targetId: string) => {
     const target = columns.find((column) => column.id === targetId);
     if (!target) return;
-    const ok = await onMove(todo, targetId, positionAtEnd(target.todos.filter((item) => item.id !== todo.id)));
+    const orderedIds = orderWithMoved(
+      target.todos.map((item) => item.id),
+      todo.id,
+      target.todos.length,
+    );
+    const ok = await onMove(todo, { columnId: targetId, orderedIds, changedColumn: columnOf(todo) !== targetId });
     if (ok) showToast(`Moved to ${nameOf(target)}`, todo.title);
   };
 

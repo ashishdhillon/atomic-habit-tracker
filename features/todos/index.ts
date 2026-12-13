@@ -31,4 +31,4 @@ export {
 } from "./model/todo-groups";
 export { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX } from "./model/todo-limits";
 export { isPendingTodo } from "./model/todo-local";
-export { MAX_POSITION, positionAtEnd, positionForDrop } from "./model/todo-positions";
+export { applyTodoOrder, orderWithMoved } from "./model/todo-positions";
