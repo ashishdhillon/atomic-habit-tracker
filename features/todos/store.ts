@@ -32,9 +32,12 @@ import {
   TEMP_TODO_PREFIX,
   applyTodoMove,
   applyTodoPatch,
+  moveFields,
   nextPosition,
+  patchFields,
   reconcileTodos,
   todoFromDraft,
+  type TodoField,
 } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
 import { useTodoChanges } from "./store-changes";
@@ -64,6 +67,8 @@ export type TodosSlice = Pick<
 /** Any `{ ok: false, reason }` answer from a todo action. */
 type Refusal = { ok: false; reason: string };
 const isRefusal = (result: { ok: boolean }): result is Refusal => !result.ok;
+/** Completing or reopening owns the status and the completion day only. */
+const STATUS_FIELDS: readonly TodoField[] = ["status", "completedOn"];
 
 let tempCounter = 0;
 
@@ -166,7 +171,7 @@ export function useTodosSlice(
       // Turning an open, non-repeating todo into a repeating one uses a recurring slot.
       const addsRecurring = Boolean(existing && isOpenStatus(existing.status) && !existing.recurrence && patch.recurrence);
       if (addsRecurring && blockedByCap({ open: false, recurring: true }, toast)) return false;
-      return changeTodo(id, (todo) => applyTodoPatch(todo, patch), () => updateTodoAction(id, patch), {
+      return changeTodo(id, (todo) => applyTodoPatch(todo, patch), patchFields(patch), () => updateTodoAction(id, patch), {
         info: "Updating todo",
         event: "store.todo.update",
         toast,
@@ -184,7 +189,7 @@ export function useTodosSlice(
       const reopens = Boolean(existing && !isOpenStatus(existing.status) && move.status && isOpenStatus(move.status));
       if (reopens && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast, id)) return false;
       const today = todayKey();
-      return changeTodo(id, (todo) => applyTodoMove(todo, move, today), () => moveTodoAction(id, move, today), {
+      return changeTodo(id, (todo) => applyTodoMove(todo, move, today), moveFields(move), () => moveTodoAction(id, move, today), {
         info: "Moving todo",
         event: "store.todo.move",
         toast,
@@ -199,7 +204,7 @@ export function useTodosSlice(
   const completeTodo = useCallback(
     (id: string) => {
       const today = todayKey();
-      return changeTodo(id, (todo) => applyTodoMove(todo, { status: "done" }, today), () => completeTodoAction(id, today), {
+      return changeTodo(id, (todo) => applyTodoMove(todo, { status: "done" }, today), STATUS_FIELDS, () => completeTodoAction(id, today), {
         info: "Completing todo",
         event: "store.todo.complete",
         toast: "Couldn't complete todo",
@@ -215,7 +220,7 @@ export function useTodosSlice(
       const wasDone = Boolean(existing && !isOpenStatus(existing.status));
       if (wasDone && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast, id)) return false;
       const today = todayKey();
-      return changeTodo(id, (todo) => applyTodoMove(todo, { status }, today), () => reopenTodoAction(id, status), {
+      return changeTodo(id, (todo) => applyTodoMove(todo, { status }, today), STATUS_FIELDS, () => reopenTodoAction(id, status), {
         info: "Reopening todo",
         event: "store.todo.reopen",
         toast,

@@ -85,6 +85,35 @@ export function reconcileTodos(
   return [...removed, next];
 }
 
+/** The fields of a todo that one change is allowed to write. */
+export type TodoField = keyof Todo;
+
+/** The fields an edit owns: exactly the ones it sends (never the position). */
+export function patchFields(patch: TodoPatch): TodoField[] {
+  return (Object.keys(patch) as (keyof TodoPatch)[]).filter((key) => patch[key] !== undefined);
+}
+
+/** The fields a move owns. A status change also owns the completion day. */
+export function moveFields(move: TodoMove): TodoField[] {
+  const fields: TodoField[] = [];
+  if (move.status !== undefined) fields.push("status", "completedOn");
+  if (move.position !== undefined) fields.push("position");
+  if (move.dueDate !== undefined) fields.push("dueDate");
+  if (move.weekOf !== undefined) fields.push("weekOf");
+  return fields;
+}
+
+/**
+ * Copy only `fields` from `source` onto `target`. Used when a server answer
+ * arrives late: it may only overwrite what that change was about, so newer
+ * changes to other fields (like a drag that saved a new order) survive.
+ */
+export function copyTodoFields(target: Todo, source: Todo, fields: readonly TodoField[]): Todo {
+  const next: Todo = { ...target };
+  for (const field of fields) (next as unknown as Record<string, unknown>)[field] = source[field];
+  return next;
+}
+
 /** Put one todo back exactly as it was before an optimistic change (rollback). */
 export function restoreTodo(todos: readonly Todo[], previous: Todo): Todo[] {
   return todos.map((todo) => (todo.id === previous.id ? previous : todo));

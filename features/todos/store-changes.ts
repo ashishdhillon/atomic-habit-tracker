@@ -14,6 +14,12 @@
  *   still-waiting changes are re-applied on top, so they are not wiped out.
  * A delete waits in the same queue; if it fails, the todo comes back in its
  * confirmed version (not the unconfirmed one that was on screen).
+ *
+ * Each change also names the fields it owns (a favourite owns `favorite`, an
+ * edit owns the fields it sends, a move owns status/position/dates it sets).
+ * A late server answer or an undo only touches those fields, so it can never
+ * wipe out a newer change to other fields, such as a drag that saved a new
+ * order (positions belong to the placement queue in store-placement).
  */
 
 import { useCallback, useMemo, useRef, type MutableRefObject } from "react";
@@ -22,7 +28,7 @@ import { clientLogger } from "@/lib/logger-client";
 import { optimistic, type ShowToast } from "@/lib/store/optimistic";
 import type { Todo } from "@/lib/types";
 
-import { reconcileTodos, reinsertTodo } from "./model/todo-local";
+import { copyTodoFields, reconcileTodos, reinsertTodo, type TodoField } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
 
 type Refusal = { ok: false; reason: string };
@@ -31,6 +37,7 @@ type ChangeResult = { ok: true; todo: Todo; next?: Todo | null; removedNextId?: 
 /** One change that is shown on screen but not yet confirmed by the server. */
 interface PendingChange {
   change: (todo: Todo) => Todo;
+  fields: readonly TodoField[];
 }
 
 export interface ChangeLog {
@@ -52,15 +59,15 @@ export function useTodoChanges(options: {
   const confirmed = useRef(new Map<string, Todo>());
   const pending = useRef(new Map<string, PendingChange[]>());
 
-  /** Show `base` with every still-waiting change for that todo applied on top. */
-  const showWithPending = useCallback(
-    (id: string, base: Todo) => {
-      const waiting = pending.current.get(id) ?? [];
-      const shown = waiting.reduce((todo, item) => item.change(todo), base);
-      setTodos((current) => current.map((todo) => (todo.id === id ? shown : todo)));
-    },
-    [setTodos],
-  );
+  /**
+   * Take `fields` (plus every field a still-waiting change owns) from `base`,
+   * keep everything else from `row`, then re-apply the still-waiting changes.
+   */
+  const withPending = useCallback((id: string, row: Todo, base: Todo, fields: readonly TodoField[]) => {
+    const waiting = pending.current.get(id) ?? [];
+    const owned = [...new Set([...fields, ...waiting.flatMap((item) => item.fields)])];
+    return waiting.reduce((todo, item) => item.change(todo), copyTodoFields(row, base, owned));
+  }, []);
 
   const forget = useCallback((id: string, item: PendingChange) => {
     const left = (pending.current.get(id) ?? []).filter((entry) => entry !== item);
@@ -84,7 +91,13 @@ export function useTodoChanges(options: {
   }, []);
 
   const change = useCallback(
-    async <R extends ChangeResult>(id: string, change: (todo: Todo) => Todo, action: () => Promise<R>, log: ChangeLog) => {
+    async <R extends ChangeResult>(
+      id: string,
+      change: (todo: Todo) => Todo,
+      fields: readonly TodoField[],
+      action: () => Promise<R>,
+      log: ChangeLog,
+    ) => {
       const current = todosRef.current.find((todo) => todo.id === id);
       if (!current) {
         showToast(log.toast, todoRefusalMessage("not_found"));
@@ -92,7 +105,7 @@ export function useTodoChanges(options: {
       }
       // With nothing in flight, what is on screen is what the server has.
       if (!pending.current.has(id)) confirmed.current.set(id, current);
-      const item: PendingChange = { change };
+      const item: PendingChange = { change, fields };
       pending.current.set(id, [...(pending.current.get(id) ?? []), item]);
 
       const result = await optimistic<R>({
@@ -102,7 +115,7 @@ export function useTodoChanges(options: {
           return () => {
             const base = confirmed.current.get(id) ?? current;
             forget(id, item);
-            showWithPending(id, base);
+            setTodos((list) => list.map((todo) => (todo.id === id ? withPending(id, todo, base, fields) : todo)));
           };
         },
         action: () => enqueue(id, action),
@@ -110,17 +123,22 @@ export function useTodoChanges(options: {
         onRefused: refused(log.toast, `${log.event}_refused`),
         onSuccess: (answer) => {
           if (!answer.ok) return;
+          // Only what this change was about is taken from the server's answer.
+          const saved = copyTodoFields(confirmed.current.get(id) ?? answer.todo, answer.todo, [...fields, "updatedAt"]);
           forget(id, item);
-          if (pending.current.has(id)) confirmed.current.set(id, answer.todo);
-          setTodos((list) => reconcileTodos(list, id, answer.todo, answer));
-          showWithPending(id, answer.todo);
+          if (pending.current.has(id)) confirmed.current.set(id, saved);
+          setTodos((list) => {
+            const row = list.find((todo) => todo.id === id);
+            const merged = row ? withPending(id, row, saved, [...fields, "updatedAt"]) : saved;
+            return reconcileTodos(list, id, merged, answer);
+          });
         },
         failure: { log: `${log.info} failed`, event: `${log.event}_failed`, context: { todoId: id }, toast: log.toast },
         showToast,
       });
       return result?.ok === true;
     },
-    [enqueue, forget, refused, setTodos, showToast, showWithPending, todosRef],
+    [enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
   );
 
   /** Remove a todo instantly; put it back in the same place if the server refuses. */
@@ -130,8 +148,10 @@ export function useTodoChanges(options: {
       if (index === -1) return false;
       const current = todosRef.current[index];
       if (!pending.current.has(id)) confirmed.current.set(id, current);
+      // Fields that earlier, still-unconfirmed changes may have altered in `current`.
+      const unconfirmed = (pending.current.get(id) ?? []).flatMap((entry) => entry.fields);
       // Kept in the waiting list so earlier changes still record what the server confirmed.
-      const item: PendingChange = { change: (todo) => todo };
+      const item: PendingChange = { change: (todo) => todo, fields: [] };
       pending.current.set(id, [...(pending.current.get(id) ?? []), item]);
 
       const result = await optimistic({
@@ -141,9 +161,7 @@ export function useTodoChanges(options: {
           return () => {
             const base = confirmed.current.get(id) ?? current;
             forget(id, item);
-            const waiting = pending.current.get(id) ?? [];
-            const shown = waiting.reduce((todo, entry) => entry.change(todo), base);
-            setTodos((list) => reinsertTodo(list, shown, index));
+            setTodos((list) => reinsertTodo(list, withPending(id, current, base, unconfirmed), index));
           };
         },
         action: () => enqueue(id, action),
@@ -155,7 +173,7 @@ export function useTodoChanges(options: {
       });
       return result?.ok === true;
     },
-    [enqueue, forget, refused, setTodos, showToast, todosRef],
+    [enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
   );
 
   return useMemo(() => ({ change, remove }), [change, remove]);
