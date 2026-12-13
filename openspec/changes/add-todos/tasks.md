@@ -2,12 +2,12 @@
 
 ## 1. Data model and pure rules
 
-- [ ] 1.1 Add the `Todo` and `TodoHabit` models and back-relations to `prisma/schema.prisma`, add the migration `<timestamp>_add_todos`, and run `npx prisma generate`. Verify `npx prisma validate` passes and the migration SQL only creates tables, FKs and indexes.
-- [ ] 1.2 Add the `Todo`, `TodoStatus` and `TodoRecurrence` types to `lib/types.ts`, and add `todos: []` to `lib/store/default-snapshot.ts`. Verify with `npm run typecheck`.
-- [ ] 1.3 Create the `features/todos/` slice skeleton (`index.ts`, `model/`, `server/`, `ui/`, `actions.ts`, `contracts.ts`, `store.ts`), registered with the feature-boundary ESLint rules. Verify `npm run lint:app` passes.
-- [ ] 1.4 Implement `model/recurrence.ts` (`nextDueDate`) covering daily, weekly and monthly, including month-end clamping. Verify with unit tests in `model/__tests__/recurrence.test.ts`.
-- [ ] 1.5 Implement `model/todo-caps.ts` (`MAX_OPEN_TODOS = 50`, `MAX_OPEN_RECURRING = 10`, `canAddOpen()`) and `model/todo-groups.ts`. The groups are List sections (favourites, overdue, today, upcoming, no date), board columns, and week columns plus the "This week" lane. Verify with unit tests.
-- [ ] 1.6 Add Zod schemas in `features/todos/contracts.ts`:
+- [x] 1.1 Add the `Todo` and `TodoHabit` models and back-relations to `prisma/schema.prisma`, add the migration `<timestamp>_add_todos`, and run `npx prisma generate`. Verify `npx prisma validate` passes and the migration SQL only creates tables, FKs and indexes.
+- [x] 1.2 Add the `Todo`, `TodoStatus` and `TodoRecurrence` types to `lib/types.ts`, and add `todos: []` to `lib/store/default-snapshot.ts`. Verify with `npm run typecheck`.
+- [x] 1.3 Create the `features/todos/` slice skeleton (`index.ts`, `model/`, `server/`, `ui/`, `actions.ts`, `contracts.ts`, `store.ts`), registered with the feature-boundary ESLint rules. Verify `npm run lint:app` passes.
+- [x] 1.4 Implement `model/recurrence.ts` (`nextDueDate`) covering daily, weekly and monthly, including month-end clamping. Verify with unit tests in `model/__tests__/recurrence.test.ts`.
+- [x] 1.5 Implement `model/todo-caps.ts` (`MAX_OPEN_TODOS = 50`, `MAX_OPEN_RECURRING = 10`, `canAddOpen()`) and `model/todo-groups.ts`. The groups are List sections (favourites, overdue, today, upcoming, no date), board columns, and week columns plus the "This week" lane. Verify with unit tests.
+- [x] 1.6 Add Zod schemas in `features/todos/contracts.ts`:
   - title 1-120 after trimming, notes up to 2000, estimate 1-1440;
   - recurrence requires a due date, and weekly requires at least one weekday;
   - habit and identity lists are de-duplicated.
@@ -16,15 +16,15 @@
 
 ## 2. Persistence and server actions
 
-- [ ] 2.1 Implement `server/todos.repository.ts`:
+- [x] 2.1 Implement `server/todos.repository.ts`:
   - list, create, update, move, complete, reopen and delete, all scoped to the user;
   - check habit ownership on links;
   - enforce caps inside the transaction and return `TodoCapError`;
   - on completion, create the recurring successor (`generatedFromId`); on reopen, delete it while it is still open.
 
   Verify with repository unit tests using a mock Prisma client: caps, ownership, recurrence and reopen.
-- [ ] 2.2 Add server actions in `features/todos/actions.ts` (auth, Zod validation, logging via `lib/logger.ts`). Verify with action tests in `features/todos/__tests__/`: unauthenticated, invalid input, cap errors and the happy path.
-- [ ] 2.3 Load todos in `getStoreSnapshot()`: open todos plus todos done in the last 30 days. Verify with an updated snapshot test.
+- [x] 2.2 Add server actions in `features/todos/actions.ts` (auth, Zod validation, logging via `lib/logger.ts`). Verify with action tests in `features/todos/__tests__/`: unauthenticated, invalid input, cap errors and the happy path.
+- [x] 2.3 Load todos in `getStoreSnapshot()`: open todos plus todos done in the last 30 days. Verify with an updated snapshot test.
 
 ## 3. Client store and /todos List view
 
