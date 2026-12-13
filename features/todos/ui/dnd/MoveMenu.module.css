@@ -8,7 +8,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 32px;
+  /* 44px is the smallest comfortable tap target (design-system MASTER.md). */
+  min-height: 44px;
   padding: 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
