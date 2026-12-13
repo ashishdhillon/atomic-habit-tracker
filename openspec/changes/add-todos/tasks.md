@@ -51,7 +51,7 @@
 
 ## 6. Docs and final gate
 
-- [ ] 6.1 Update the docs:
+- [x] 6.1 Update the docs:
   - the README routes table;
   - the `AGENTS.md` feature list;
   - the `atomic-habit-architecture` and `atomic-habit-project-walkthrough` skills.

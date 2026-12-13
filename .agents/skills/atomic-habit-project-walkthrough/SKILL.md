@@ -64,8 +64,9 @@ Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Tod
 | `/journal` | Journal entries |
 | `/review` | Weekly review (current + archive) |
 | `/hall-of-fame` | 66-day formation review |
-| `/pet` | Pet Ecosystem — procedural Tamagotchi: adopt, feed (via habits/journalling), evolve |
-| `/identity` | Identity statement, core values, vote ledger; Progress tab per identity |
+| `/todos` | Todos — one-off and recurring tasks linked to habits/identities; List, Board and Week views (`features/todos/`) |
+| `/pet` | Pet Ecosystem — procedural Tamagotchi: adopt, feed (via habits/journalling/todos), evolve |
+| `/identity` | Identity statement, core values, vote ledger; Progress tab per identity (votes + todos done) |
 | `/settings` | Account, appearance, data controls |
 
 Full route descriptions and the data-flow diagram live in **`atomic-habit-architecture`**.

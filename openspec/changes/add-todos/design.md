@@ -69,7 +69,7 @@
    - `model/todo-caps.ts` exports `MAX_OPEN_TODOS = 50` and `MAX_OPEN_RECURRING = 10`.
    - The repository counts inside the write transaction for create, reopen and edit-to-recurring. On breach it returns a typed `TodoCapError`, the same pattern as the habit cap.
    - Completing a recurring todo swaps one open row for another, so the count stays the same and needs no cap check.
-   - Backup import skips todos past either cap and reports them as `skipped`.
+   - Backup import skips open todos past either cap and adds them to the import's existing `skipped` count (no separate counter). Done todos are never capped.
 
 4. **Pet food.**
    - `FOOD_PER_TODO = 1` and `MAX_TODO_FOOD_PER_DAY = 3` live in `features/pet/model/food.ts`, since the pet slice owns the economy.
@@ -96,7 +96,7 @@
 
 8. **Turn into habit.**
    - It links to `/habits/new?fromTodo=<id>`, and the new-habit flow pre-fills the name and identity.
-   - `createHabitAction` accepts an optional `fromTodoId`. After the habit is created, it deletes that todo in the same transaction. If the habit cap rejects creation, the todo is left untouched.
+   - `createHabitAction(draft, fromTodoId?)` accepts an optional `fromTodoId`. Only after the habit is created successfully does it delete that todo (user-scoped), as a separate step rather than in the same transaction, so the habits slice does not reach into the todos repository's transaction. If the habit cap (or any other error) rejects creation, the todo is left untouched. If the todo is already gone (or not the user's), the habit still stands; the delete outcome is logged.
 
 9. **Store.**
    - `todos: Todo[]` is added to the store snapshot, using the existing optimistic pattern.
