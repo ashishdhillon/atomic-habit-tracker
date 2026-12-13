@@ -247,4 +247,28 @@ describe("todo Week view columns", () => {
     // When / Then: lower position first
     expect(ids(groupForWeek(todos, TODAY).days[2].todos)).toEqual(["a", "b"]);
   });
+
+  it("shows open cards first by position, then done cards newest completion first", () => {
+    // Given: a day mixing done and open cards whose positions interleave
+    const todos = [
+      testTodo({ id: "done_old", dueDate: TODAY, status: "done", completedOn: "2030-01-01", position: 0 }),
+      testTodo({ id: "open_2", dueDate: TODAY, position: 2 }),
+      testTodo({ id: "done_new", dueDate: TODAY, status: "done", completedOn: "2030-01-05", position: 1 }),
+      testTodo({ id: "open_1", dueDate: TODAY, status: "doing", position: 1 }),
+    ];
+    // When
+    const day = groupForWeek(todos, TODAY).days[2];
+    // Then: done positions never mix into the open order
+    expect(ids(day.todos)).toEqual(["open_1", "open_2", "done_new", "done_old"]);
+  });
+
+  it("puts done cards after open ones in the This week lane too", () => {
+    // Given: a done and an open card allocated to this week
+    const todos = [
+      testTodo({ id: "done", weekOf: THIS_MONDAY, status: "done", completedOn: "2030-01-02", position: 0 }),
+      testTodo({ id: "open", weekOf: THIS_MONDAY, position: 5 }),
+    ];
+    // When / Then
+    expect(ids(groupForWeek(todos, TODAY).thisWeek)).toEqual(["open", "done"]);
+  });
 });

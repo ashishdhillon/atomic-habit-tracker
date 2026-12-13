@@ -4,7 +4,7 @@
  * from the React code so it can be unit tested without a browser.
  */
 
-import { orderWithMoved } from "@/features/todos";
+import { isOpenStatus, orderWithMoved } from "@/features/todos";
 import type { Todo } from "@/lib/types";
 
 export interface DropColumn {
@@ -46,7 +46,12 @@ export function resolveDrop(columns: readonly DropColumn[], activeId: string, ov
   // Dropped on the column itself: go to the bottom. Dropped on a card: take
   // that card's slot. (Moving down inside one column this lands just after the
   // card, because the dragged card no longer sits above it; otherwise just before.)
-  const index = overIndex === -1 ? rest.length : overIndex;
+  const wanted = overIndex === -1 ? rest.length : overIndex;
+  // Done cards always sit below the open ones, so an open card dropped among
+  // (or after) them lands at the end of the open cards instead.
+  const active = source?.todos[fromIndex];
+  const openCount = rest.filter((todo) => isOpenStatus(todo.status)).length;
+  const index = active && isOpenStatus(active.status) ? Math.min(wanted, openCount) : wanted;
 
   if (sameColumn && index === fromIndex) return null;
   const orderedIds = orderWithMoved(

@@ -57,4 +57,30 @@ describe("resolveDrop", () => {
     // Given: c is already last / When: dropped on its own column's empty space / Then: no move
     expect(resolveDrop(columns, "c", { id: "column:todo", columnId: "todo" })).toBeNull();
   });
+
+  describe("a Week day with done cards below the open ones", () => {
+    const day = {
+      id: "mon",
+      todos: [
+        testTodo({ id: "o1", position: 0 }),
+        testTodo({ id: "o2", position: 1 }),
+        testTodo({ id: "x1", status: "done", completedOn: "2030-01-05", position: 0 }),
+        testTodo({ id: "x2", status: "done", completedOn: "2030-01-04", position: 1 }),
+      ],
+    };
+    const other = { id: "tue", todos: [testTodo({ id: "n", position: 0 })] };
+
+    it("lands an open card dropped on a done card at the end of the open cards", () => {
+      // Given / When: n from Tuesday is dropped on done card x2
+      const drop = resolveDrop([day, other], "n", { id: "x2", columnId: "mon" });
+      // Then: it goes after o2, never between done cards
+      expect(drop).toMatchObject({ index: 2, orderedIds: ["o1", "o2", "n", "x1", "x2"] });
+    });
+
+    it("treats dropping an open card on the done cards below it as no move", () => {
+      // Given / When: o2 (already last open card) is dropped on done card x1
+      // Then: it would land where it already is
+      expect(resolveDrop([day, other], "o2", { id: "x1", columnId: "mon" })).toBeNull();
+    });
+  });
 });

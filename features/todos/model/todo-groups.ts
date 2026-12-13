@@ -99,11 +99,23 @@ export function groupForBoard(todos: readonly Todo[]): TodoBoardColumns {
 }
 
 /**
+ * A Week column: open cards first in their manual order, then done cards
+ * newest completion first (done cards have no manual order, as on the Board).
+ */
+function byOpenThenDone(a: Todo, b: Todo): number {
+  const aDone = !isOpenStatus(a.status);
+  const bDone = !isOpenStatus(b.status);
+  if (aDone !== bDone) return aDone ? 1 : -1;
+  return aDone ? byCompletedDesc(a, b) : byPosition(a, b);
+}
+
+/**
  * Week view for the Monday-Sunday week containing `today`.
  * - A todo due on one of the seven days sits in that day's column (any status).
  * - A todo allocated to this week (`weekOf` = this Monday) whose due date is
  *   not inside the week sits in the "This week" lane.
  * - Everything else is outside this week and is not shown.
+ * In every column open cards come first (manual order), then done cards.
  */
 export function groupForWeek(todos: readonly Todo[], today: string): TodoWeekColumns {
   const weekStart = mondayOf(today);
@@ -117,7 +129,7 @@ export function groupForWeek(todos: readonly Todo[], today: string): TodoWeekCol
     else if (todo.weekOf === weekStart) thisWeek.push(todo);
   }
 
-  for (const day of days) day.todos.sort(byPosition);
-  thisWeek.sort(byPosition);
+  for (const day of days) day.todos.sort(byOpenThenDone);
+  thisWeek.sort(byOpenThenDone);
   return { weekStart, days, thisWeek };
 }
