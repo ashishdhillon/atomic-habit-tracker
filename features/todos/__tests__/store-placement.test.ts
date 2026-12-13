@@ -133,4 +133,34 @@ describe("todos store: placing a card", () => {
     // Then: only the open cards are renumbered
     expect(reorderTodosAction).toHaveBeenCalledWith(["b", "a"]);
   });
+
+  it("saves a quick second drag last, so an older order never overwrites it", async () => {
+    // Given: a in Doing, d in To do, and a's move to To do will be slow to save
+    const a = testTodo({ id: "a", status: "doing" });
+    const d = testTodo({ id: "d" });
+    let finishMove!: (value: Awaited<ReturnType<typeof moveTodoAction>>) => void;
+    vi.mocked(moveTodoAction).mockReturnValue(new Promise((resolve) => (finishMove = resolve)));
+    const { result } = renderSlice([a, d]);
+
+    // When: a is dropped above d (still saving), then d is dragged back above a
+    let first!: Promise<boolean>;
+    let second!: Promise<boolean>;
+    await act(async () => {
+      first = result.current.placeTodo("a", { status: "todo" }, ["a", "d"]);
+    });
+    await act(async () => {
+      second = result.current.placeTodo("d", null, ["d", "a"]);
+    });
+    expect(columnOrder(result.current.todos, "todo")).toEqual(["d", "a"]);
+    await act(async () => {
+      finishMove({ ok: true, todo: { ...a, status: "todo", position: 0 }, next: null, removedNextId: null });
+      await first;
+      await second;
+    });
+
+    // Then: the screen and the last saved order both read d, a
+    expect(columnOrder(result.current.todos, "todo")).toEqual(["d", "a"]);
+    expect(vi.mocked(reorderTodosAction).mock.calls.at(-1)?.[0]).toEqual(["d", "a"]);
+    expect(vi.mocked(reorderTodosAction).mock.calls.every(([ids]) => ids.join() === "d,a")).toBe(true);
+  });
 });

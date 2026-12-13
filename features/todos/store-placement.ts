@@ -11,9 +11,14 @@
  * shown newest completion first, so they are left out of the renumbering:
  * dropping a card into Done just completes it, and dragging within Done
  * changes nothing. This also keeps every reorder within the open-todo cap.
+ *
+ * Placements are saved one at a time, in the order they were made (a single
+ * queue for all cards). Each one works out the column order to save when its
+ * turn comes, from what is on screen at that moment, so a quick second drag
+ * is never overwritten by an older order that finishes saving later.
  */
 
-import { useCallback, type MutableRefObject } from "react";
+import { useCallback, useRef, type MutableRefObject } from "react";
 
 import { clientLogger } from "@/lib/logger-client";
 import type { ShowToast } from "@/lib/store/optimistic";
@@ -30,56 +35,122 @@ export function useTodoPlacement(options: {
   showToast: ShowToast;
 }) {
   const { todosRef, setTodos, moveTodo, showToast } = options;
+  // The tail of the placement queue and how many placements are waiting or running.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
+  // Positions shown on screen but not saved yet (latest drop wins), and the last saved ones.
+  const intended = useRef(new Map<string, number>());
+  const confirmed = useRef(new Map<string, number>());
 
-  return useCallback(
+  /** Put the not-yet-saved positions back on screen (a saved copy of a card may carry older numbers). */
+  const showIntended = useCallback(
+    () =>
+      setTodos((current) =>
+        current.map((todo) => {
+          const position = intended.current.get(todo.id);
+          return position === undefined || position === todo.position ? todo : { ...todo, position };
+        }),
+      ),
+    [setTodos],
+  );
+
+  /** The column's open cards as they are on screen right now, in display order. */
+  const currentOrder = useCallback(
+    (columnIds: readonly string[]) => {
+      const byId = new Map(todosRef.current.map((todo) => [todo.id, todo]));
+      return columnIds
+        .filter((todoId) => {
+          const todo = byId.get(todoId);
+          return todo !== undefined && isOpenStatus(todo.status);
+        })
+        .map((todoId, index) => ({ todoId, index, position: byId.get(todoId)!.position }))
+        .sort((left, right) => left.position - right.position || left.index - right.index)
+        .map((entry) => entry.todoId);
+    },
+    [todosRef],
+  );
+
+  /** Save one placement when its turn in the queue comes. */
+  const save = useCallback(
     async (id: string, move: TodoMove | null, columnIds: string[]) => {
-      // The status each card will have after this move; done cards are not ranked.
-      const statusOf = (todoId: string) =>
-        todoId === id && move?.status ? move.status : todosRef.current.find((todo) => todo.id === todoId)?.status;
-      const orderedIds = columnIds.filter((todoId) => {
-        const status = statusOf(todoId);
-        return status !== undefined && isOpenStatus(status);
-      });
-      if (!orderedIds.includes(id)) {
-        // Into Done: just complete it (no position). Within Done: nothing to save.
-        return move ? moveTodo(id, move) : true;
-      }
-
-      // Remember the old numbers so a failed save can put the cards back.
-      const before = new Map(
-        todosRef.current.filter((todo) => orderedIds.includes(todo.id)).map((todo) => [todo.id, todo.position]),
-      );
-      const restore = (keep?: string) =>
+      // Only if nothing newer is waiting do failed cards go back to their saved numbers.
+      const undo = (keep?: string) => {
+        if (waiting.current > 1) return;
         setTodos((current) =>
           current.map((todo) => {
-            const position = before.get(todo.id);
+            const position = confirmed.current.get(todo.id);
             return position === undefined || todo.id === keep ? todo : { ...todo, position };
           }),
         );
+      };
 
-      setTodos((current) => applyTodoOrder(current, orderedIds));
       if (move) {
-        const moved = await moveTodo(id, { ...move, position: orderedIds.indexOf(id) });
+        const order = currentOrder(columnIds);
+        const moved = await moveTodo(id, { ...move, position: Math.max(order.indexOf(id), 0) });
         if (!moved) {
-          restore();
+          undo();
           return false;
         }
-        // The server's copy of the moved todo may carry an older numbering; keep the new order.
-        setTodos((current) => applyTodoOrder(current, orderedIds));
+        showIntended();
       }
 
+      // Worked out now, not at drop time, so a newer drop on the same column is respected.
+      const orderedIds = currentOrder(columnIds);
       try {
         await reorderTodosAction(orderedIds);
+        orderedIds.forEach((todoId, index) => confirmed.current.set(todoId, index));
         clientLogger.info("Reordered todos", { event: "store.todo.reorder", count: orderedIds.length });
         return true;
       } catch (error) {
         clientLogger.error("Todo reorder failed", { event: "store.todo.reorder_failed", error });
         showToast("Couldn't save the order", "Please try again in a moment.");
         // A completed column move stays; only the numbering of the others is undone.
-        restore(move ? id : undefined);
+        undo(move ? id : undefined);
         return Boolean(move);
       }
     },
-    [moveTodo, setTodos, showToast, todosRef],
+    [currentOrder, moveTodo, setTodos, showIntended, showToast],
+  );
+
+  return useCallback(
+    async (id: string, move: TodoMove | null, columnIds: string[]) => {
+      // The status each card will have after this move; done cards are not ranked.
+      // A card placed by an earlier drop that is still saving counts as open.
+      const statusOf = (todoId: string) =>
+        todoId === id && move?.status ? move.status : todosRef.current.find((todo) => todo.id === todoId)?.status;
+      const orderedIds = columnIds.filter((todoId) => {
+        const status = statusOf(todoId);
+        return status !== undefined && (isOpenStatus(status) || (todoId !== id && intended.current.has(todoId)));
+      });
+      if (!orderedIds.includes(id)) {
+        // Into Done: just complete it (no position). Within Done: nothing to save.
+        return move ? moveTodo(id, move) : true;
+      }
+
+      // Remember the saved numbers (first time a card is touched) so a failed save can put it back.
+      if (waiting.current === 0) {
+        intended.current.clear();
+        confirmed.current.clear();
+      }
+      for (const todo of todosRef.current) {
+        if (orderedIds.includes(todo.id) && !confirmed.current.has(todo.id)) confirmed.current.set(todo.id, todo.position);
+      }
+      // The screen changes straight away; saving waits its turn.
+      orderedIds.forEach((todoId, index) => intended.current.set(todoId, index));
+      setTodos((current) => applyTodoOrder(current, orderedIds));
+
+      waiting.current += 1;
+      const run = async () => {
+        try {
+          return await save(id, move, orderedIds);
+        } finally {
+          waiting.current -= 1;
+        }
+      };
+      const result = queue.current.then(run, run);
+      queue.current = result.catch(() => undefined);
+      return result;
+    },
+    [moveTodo, save, setTodos, todosRef],
   );
 }
