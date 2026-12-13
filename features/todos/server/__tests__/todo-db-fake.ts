@@ -80,13 +80,30 @@ function matches(row: FakeTodoRow, where: Where): boolean {
     if (key === "OR") return (condition as Where[]).some((part) => matches(row, part));
     const value = row[key as keyof FakeTodoRow];
     if (condition && typeof condition === "object" && !(condition instanceof Date)) {
-      const ops = condition as { not?: unknown; gte?: string; lt?: string; in?: unknown[] };
+      const ops = condition as { not?: unknown; gte?: string; gt?: string; lt?: string; in?: unknown[] };
       if ("not" in ops) return value !== ops.not;
+      if ("gt" in ops) return value !== null && String(value) > String(ops.gt);
       if ("gte" in ops) return value !== null && String(value) >= String(ops.gte);
       if ("lt" in ops) return value !== null && String(value) < String(ops.lt);
       if ("in" in ops) return (ops.in ?? []).includes(value);
     }
     return value === condition;
+  });
+}
+
+type OrderBy = Record<string, "asc" | "desc">[];
+
+/** Sort rows like Prisma's `orderBy` list (string/number/date fields only). */
+function sortRows(rows: FakeTodoRow[], orderBy: OrderBy = []): FakeTodoRow[] {
+  return [...rows].sort((a, b) => {
+    for (const rule of orderBy) {
+      const [field, direction] = Object.entries(rule)[0];
+      const left = a[field as keyof FakeTodoRow] as string | number | Date;
+      const right = b[field as keyof FakeTodoRow] as string | number | Date;
+      if (left < right) return direction === "asc" ? -1 : 1;
+      if (left > right) return direction === "asc" ? 1 : -1;
+    }
+    return 0;
   });
 }
 
@@ -105,7 +122,10 @@ export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRo
     todos,
     todo: {
       findFirst: vi.fn(async ({ where }: { where: Where }) => todos.find((row) => matches(row, where)) ?? null),
-      findMany: vi.fn(async ({ where }: { where: Where }) => todos.filter((row) => matches(row, where))),
+      findMany: vi.fn(async ({ where, orderBy, take }: { where: Where; orderBy?: OrderBy; take?: number }) => {
+        const found = orderBy ? sortRows(todos.filter((row) => matches(row, where)), orderBy) : todos.filter((row) => matches(row, where));
+        return take === undefined ? found : found.slice(0, take);
+      }),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const { habits: links, recurrence, ...rest } = data as {
           habits?: { create: { habitId: string }[] };
@@ -129,6 +149,11 @@ export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRo
         if (links) row.habits = links.create;
         return row;
       }),
+      updateMany: vi.fn(async ({ where, data }: { where: Where; data: Partial<FakeTodoRow> }) => {
+        const hits = todos.filter((row) => matches(row, where));
+        hits.forEach((row) => Object.assign(row, data));
+        return { count: hits.length };
+      }),
       deleteMany: vi.fn(async ({ where }: { where: Where }) => {
         const doomed = todos.filter((row) => matches(row, where));
         doomed.forEach((row) => todos.splice(todos.indexOf(row), 1));
@@ -141,7 +166,7 @@ export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRo
       ),
     },
     // The per-user advisory lock (a tagged-template raw query); a no-op here.
-    $executeRaw: vi.fn(async (..._args: unknown[]) => 0),
+    $executeRaw: vi.fn<(...args: unknown[]) => Promise<number>>(async () => 0),
     $transaction: vi.fn(async <T>(fn: (tx: unknown) => Promise<T>) => fn(db)),
   };
   return db;

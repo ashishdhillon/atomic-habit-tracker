@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { countOlderDoneTodosByIdentity, doneHistoryStart } from "../todo-history.repository";
+import { countOlderDoneTodosByIdentity, doneHistoryStart, hasOlderDoneTodos, listDoneTodos } from "../todo-history.repository";
 import { OTHER_USER, USER, createFakeDb, todoRow } from "./todo-db-fake";
 
 /**
@@ -48,6 +48,73 @@ describe("todo history repository", () => {
       const counts = await countOlderDoneTodosByIdentity(USER, TODAY, db as never);
       // Then
       expect(counts).toEqual({ "a runner": 1 });
+    });
+  });
+
+  describe("paging older done todos", () => {
+    const history = () =>
+      createFakeDb({
+        todos: [
+          todoRow({ id: "d", status: "done", completedOn: "2030-02-20" }),
+          todoRow({ id: "b", status: "done", completedOn: "2030-02-10" }),
+          todoRow({ id: "a", status: "done", completedOn: "2030-02-10" }),
+          todoRow({ id: "c", status: "done", completedOn: "2030-02-10" }),
+          todoRow({ id: "recent", status: "done", completedOn: "2030-03-20" }),
+          todoRow({ id: "open", status: "todo" }),
+          todoRow({ id: "theirs", userId: OTHER_USER, status: "done", completedOn: "2030-02-15" }),
+        ],
+      });
+
+    it("returns the user's done todos before the cursor, newest day first then by id", async () => {
+      // Given: older and recent done todos, an open one and another user's
+      const db = history();
+
+      // When: the first page before the 30-day window is asked for
+      const page = await listDoneTodos(USER, { before: doneHistoryStart(TODAY) }, db as never);
+
+      // Then: only the user's older done todos, in a stable order, with nothing more to load
+      expect(page.todos.map((todo) => todo.id)).toEqual(["d", "a", "b", "c"]);
+      expect(page.hasMore).toBe(false);
+    });
+
+    it("flags more pages and continues within a shared day without skipping or repeating", async () => {
+      // Given: four older todos, three finished on the same day
+      const db = history();
+
+      // When: two pages of two are read, the second continuing from the first's last todo
+      const first = await listDoneTodos(USER, { before: doneHistoryStart(TODAY), limit: 2 }, db as never);
+      const last = first.todos.at(-1)!;
+      const second = await listDoneTodos(USER, { before: last.completedOn!, afterId: last.id, limit: 2 }, db as never);
+
+      // Then: together they cover every older todo exactly once
+      expect(first).toMatchObject({ hasMore: true });
+      expect(first.todos.map((todo) => todo.id)).toEqual(["d", "a"]);
+      expect(second.todos.map((todo) => todo.id)).toEqual(["b", "c"]);
+      expect(second.hasMore).toBe(false);
+    });
+
+    it("caps a page at 50 todos", async () => {
+      // Given: 60 old done todos
+      const db = createFakeDb({
+        todos: Array.from({ length: 60 }, (_, index) =>
+          todoRow({ id: `old_${String(index).padStart(2, "0")}`, status: "done", completedOn: "2030-01-01" }),
+        ),
+      });
+
+      // When: a page of 500 is asked for
+      const page = await listDoneTodos(USER, { before: "2030-02-01", limit: 500 }, db as never);
+
+      // Then: only 50 come back and more remain
+      expect(page.todos).toHaveLength(50);
+      expect(page.hasMore).toBe(true);
+    });
+
+    it("tells whether any older done todo exists for the user", async () => {
+      // Given: one user with an old done todo and one with only another user's history
+      const db = history();
+      // When / Then
+      await expect(hasOlderDoneTodos(USER, TODAY, db as never)).resolves.toBe(true);
+      await expect(hasOlderDoneTodos("user_3", TODAY, db as never)).resolves.toBe(false);
     });
   });
 });

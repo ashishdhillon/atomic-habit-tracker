@@ -112,6 +112,12 @@ export interface StoreState {
   olderTodoIdentityCounts: Record<string, number>;
   /** Read-only: the first completion day the snapshot loaded, or null if unknown. */
   todoHistoryStart: string | null;
+  /** True while older done todos may still be fetched with `loadOlderDone`. */
+  hasMoreDoneTodos: boolean;
+  /** True while a "Load older" request is in flight. */
+  loadingOlderDoneTodos: boolean;
+  /** Fetch the next page of older done todos and add them to `todos`. */
+  loadOlderDone: () => Promise<void>;
   /**
    * Todo mutations (optimistic, see `features/todos/store.ts`). Each resolves
    * `true` once the server saved the change, `false` after a refusal or error
@@ -278,4 +284,6 @@ export interface StoreSnapshot {
   olderTodoIdentityCounts?: Record<string, number>;
   /** The first completion day included in `todos`; older done todos are "history". */
   todoHistoryStart?: string;
+  /** Whether any done todo is older than `todoHistoryStart` (more can be loaded). */
+  hasOlderDoneTodos?: boolean;
 }

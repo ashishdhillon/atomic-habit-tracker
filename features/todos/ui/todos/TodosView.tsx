@@ -44,7 +44,7 @@ type EditorTarget = "new" | Todo | null;
  * status (To do / Doing / Done) and Week lays them out over this week.
  */
 export function TodosView() {
-  const { todos, habits } = useStoreContext();
+  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone } = useStoreContext();
   const [editing, setEditing] = useState<EditorTarget>(null);
   const today = todayKey();
   const canAdd = canAddOpen(todos);
@@ -72,7 +72,8 @@ export function TodosView() {
         </p>
       ) : null}
 
-      {todos.length === 0 ? (
+      {/* With only old history left, keep the tabs so "Load older" stays reachable. */}
+      {todos.length === 0 && !hasMoreDoneTodos ? (
         <Card>
           <EmptyState
             icon={<ListTodo strokeWidth={1.75} />}
@@ -90,7 +91,13 @@ export function TodosView() {
             <Tab value="week">Week</Tab>
           </TabList>
           <TabPanel value="list" className={styles.panel}>
-            <TodoList todos={todos} today={today} habits={habits} onEdit={setEditing} />
+            <TodoList
+              todos={todos}
+              today={today}
+              habits={habits}
+              onEdit={setEditing}
+              olderDone={{ hasMore: hasMoreDoneTodos, loading: loadingOlderDoneTodos, onLoad: loadOlderDone }}
+            />
           </TabPanel>
           <TabPanel value="board" className={styles.panel}>
             <TodoBoard todos={todos} today={today} habits={habits} onEdit={setEditing} />

@@ -19,11 +19,13 @@ import { logger, redactUserId } from "@/lib/logger";
 
 import {
   todoCreateSchema,
+  todoDonePageSchema,
   todoIdSchema,
   todoMoveSchema,
   todoOpenStatusSchema,
   todoUpdateSchema,
   type TodoCreateInput,
+  type TodoDonePageInput,
   type TodoMoveInput,
   type TodoUpdateInput,
 } from "./contracts";
@@ -32,12 +34,15 @@ import {
   completeTodo,
   createTodo,
   deleteTodo,
+  doneHistoryStart,
+  listDoneTodos,
   moveTodo,
   reopenTodo,
   updateTodo,
   type CompleteTodoResult,
   type CreateTodoResult,
   type DeleteTodoResult,
+  type DonePage,
   type MoveTodoResult,
   type ReopenTodoResult,
   type UpdateTodoResult,
@@ -119,4 +124,20 @@ export async function deleteTodoAction(todoId: string): Promise<DeleteTodoResult
   const result = await deleteTodo(userId, id);
   revalidateOnSuccess(result);
   return result;
+}
+
+/**
+ * One page of the user's older done todos for the "Load older" button.
+ * Without a cursor it starts just before the 30 days the page already loaded.
+ * Read-only, so nothing is revalidated.
+ */
+export async function listDoneTodosAction(input: TodoDonePageInput = {}): Promise<DonePage> {
+  const userId = await requireUserId();
+  const data = todoDonePageSchema.parse(input);
+  log.info("Loading older done todos", { event: "todo.listed_done", userId: redactUserId(userId) });
+  return listDoneTodos(userId, {
+    before: data.before ?? doneHistoryStart(todayKey()),
+    afterId: data.afterId,
+    limit: data.limit,
+  });
 }

@@ -123,9 +123,20 @@ export const todoMoveSchema = z.object({
   weekOf: weekOfSchema.nullable().optional(),
 });
 
+/**
+ * A request for one page of older done todos ("Load older"). `before` is a
+ * completion day; `afterId` continues within that day. Limit defaults to 30, max 50.
+ */
+export const todoDonePageSchema = z.object({
+  before: dayKeySchema.optional(),
+  afterId: todoIdSchema.optional(),
+  limit: z.number().int().min(1).max(50).default(30),
+});
+
 export type TodoCreateInput = z.input<typeof todoCreateSchema>;
 export type TodoUpdateInput = z.input<typeof todoUpdateSchema>;
 export type TodoMoveInput = z.input<typeof todoMoveSchema>;
 export type TodoCreateData = z.output<typeof todoCreateSchema>;
 export type TodoUpdateData = z.output<typeof todoUpdateSchema>;
 export type TodoMoveData = z.output<typeof todoMoveSchema>;
+export type TodoDonePageInput = z.input<typeof todoDonePageSchema>;

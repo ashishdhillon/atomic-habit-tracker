@@ -39,12 +39,16 @@ import {
   todoFromDraft,
 } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
+import { useOlderDoneTodos } from "./store-older-done";
 
 export type TodosSlice = Pick<
   StoreState,
   | "todos"
   | "olderTodoIdentityCounts"
   | "todoHistoryStart"
+  | "hasMoreDoneTodos"
+  | "loadingOlderDoneTodos"
+  | "loadOlderDone"
   | "createTodo"
   | "updateTodo"
   | "moveTodo"
@@ -63,7 +67,7 @@ const isRefusal = (result: { ok: boolean }): result is Refusal => !result.ok;
 let tempCounter = 0;
 
 export function useTodosSlice(
-  snapshot: Pick<StoreSnapshot, "todos" | "olderTodoIdentityCounts" | "todoHistoryStart">,
+  snapshot: Pick<StoreSnapshot, "todos" | "olderTodoIdentityCounts" | "todoHistoryStart" | "hasOlderDoneTodos">,
   showToast: ShowToast,
 ): TodosSlice {
   const [todos, setTodosState] = useState<Todo[]>(snapshot.todos ?? []);
@@ -78,6 +82,14 @@ export function useTodosSlice(
     todosRef.current = update(todosRef.current);
     setTodosState(todosRef.current);
   }, []);
+
+  // "Load older": done todos from before the loaded 30 days, fetched on request.
+  const { hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone } = useOlderDoneTodos({
+    historyStart: todoHistoryStart,
+    initiallyHasMore: snapshot.hasOlderDoneTodos ?? false,
+    setTodos,
+    showToast,
+  });
 
   /** Refuse early (no server call) when a cap is already full; returns true when blocked. */
   const blockedByCap = useCallback(
@@ -267,6 +279,9 @@ export function useTodosSlice(
       todos,
       olderTodoIdentityCounts,
       todoHistoryStart,
+      hasMoreDoneTodos,
+      loadingOlderDoneTodos,
+      loadOlderDone,
       createTodo,
       updateTodo,
       moveTodo,
@@ -275,6 +290,20 @@ export function useTodosSlice(
       deleteTodo,
       forgetTodo,
     }),
-    [todos, olderTodoIdentityCounts, todoHistoryStart, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo, forgetTodo],
+    [
+      todos,
+      olderTodoIdentityCounts,
+      todoHistoryStart,
+      hasMoreDoneTodos,
+      loadingOlderDoneTodos,
+      loadOlderDone,
+      createTodo,
+      updateTodo,
+      moveTodo,
+      completeTodo,
+      reopenTodo,
+      deleteTodo,
+      forgetTodo,
+    ],
   );
 }

@@ -27,6 +27,8 @@ describe("store snapshot composition", () => {
       pet: { findMany: vi.fn(async () => []) },
       petFeedLog: { aggregate: vi.fn(async () => ({ _sum: { amount: null } })) },
       todo: {
+        // An older done todo exists, so the page can offer "Load older".
+        findFirst: vi.fn(async () => ({ id: "todo_old" })),
         findMany: vi.fn(async (args: { where: { completedOn?: { lt: string } } }) =>
           // The older-history query (completed before the window) only needs identity labels.
           args.where.completedOn?.lt
@@ -75,6 +77,7 @@ describe("store snapshot composition", () => {
       // Done todos older than the loaded window arrive only as per-identity counts.
       olderTodoIdentityCounts: { "a runner": 2, "a reader": 1 },
       todoHistoryStart: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      hasOlderDoneTodos: true,
     });
     // Todos are loaded for this user only: open ones plus recently completed ones.
     expect(db.todo.findMany).toHaveBeenCalledWith(
