@@ -1,4 +1,5 @@
 import { buildBackup } from "@/features/settings";
+import { listAllTodos } from "@/features/todos/server";
 import { withApiUser } from "@/lib/api/http";
 import { todayKey } from "@/lib/helpers";
 import { logger, redactUserId } from "@/lib/logger";
@@ -29,7 +30,9 @@ export async function GET() {
     // export only consumes the full weeklyReviews array + pets, so today's key
     // is a safe anchor here.
     const snapshot = await getStoreSnapshot(userId, todayKey());
-    const envelope = buildBackup(snapshot);
+    // The snapshot only holds recently done todos; a backup takes all of them.
+    const todos = await listAllTodos(userId);
+    const envelope = buildBackup({ ...snapshot, todos });
 
     const filename = `atomicly-backup-${todayKey()}.json`;
 
@@ -38,6 +41,7 @@ export async function GET() {
       userId: redactUserId(userId),
       habitCount: envelope.data.habits.length,
       journalCount: envelope.data.journal.length,
+      todoCount: envelope.data.todos.length,
     });
 
     return new Response(JSON.stringify(envelope, null, 2), {

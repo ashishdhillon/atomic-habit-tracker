@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { testHabit, testIdentity, testPreferences } from "@/lib/test/fixtures";
+import { testHabit, testIdentity, testPreferences, testTodo } from "@/lib/test/fixtures";
 import type { StoreSnapshot } from "@/lib/types";
 
 /**
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   findAuthUserById: vi.fn(),
   getStoreSnapshot: vi.fn(),
+  listAllTodos: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -20,6 +21,8 @@ vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/repositories/users", () => ({ findAuthUserById: mocks.findAuthUserById }));
 
 vi.mock("@/lib/server/store-snapshot", () => ({ getStoreSnapshot: mocks.getStoreSnapshot }));
+
+vi.mock("@/features/todos/server", () => ({ listAllTodos: mocks.listAllTodos }));
 
 function snapshot(): StoreSnapshot {
   return {
@@ -49,6 +52,8 @@ describe("GET /api/v1/export", () => {
       passwordHash: "hash",
     }));
     mocks.getStoreSnapshot.mockReset();
+    mocks.listAllTodos.mockReset();
+    mocks.listAllTodos.mockResolvedValue([]);
   });
 
   it("rejects unauthenticated export requests before reading data", async () => {
@@ -82,5 +87,23 @@ describe("GET /api/v1/export", () => {
     expect(body.data.habits).toHaveLength(1);
     expect(body.data.journal).toHaveLength(1);
     expect(mocks.getStoreSnapshot).toHaveBeenCalledWith("user_1", expect.any(String));
+  });
+
+  it("backs up every todo, including done todos older than the page snapshot holds", async () => {
+    // Given: the snapshot holds one recent todo, but the user also has an old done one
+    mocks.session = { user: { id: "user_1" } };
+    mocks.getStoreSnapshot.mockResolvedValue({ ...snapshot(), todos: [testTodo({ id: "recent" })] });
+    mocks.listAllTodos.mockResolvedValue([
+      testTodo({ id: "recent" }),
+      testTodo({ id: "old", status: "done", completedOn: "2025-01-02" }),
+    ]);
+    const { GET } = await import("@/app/api/v1/export/route");
+
+    // When: they export
+    const body = JSON.parse(await (await GET()).text());
+
+    // Then: both todos are in the file, loaded for the same user
+    expect(mocks.listAllTodos).toHaveBeenCalledWith("user_1");
+    expect(body.data.todos.map((todo: { id: string }) => todo.id)).toEqual(["recent", "old"]);
   });
 });
