@@ -58,6 +58,7 @@ function makeDb(opts: {
   habitJournals?: number;
   journalEntries?: number;
   weeklyReviews?: number;
+  todosCompleted?: number;
   aliveCount?: number;
   bornThisMonth?: number;
 } = {}) {
@@ -86,7 +87,8 @@ function makeDb(opts: {
   };
   const journalEntry = { count: vi.fn(async () => opts.journalEntries ?? 0) };
   const weeklyReview = { count: vi.fn(async () => opts.weeklyReviews ?? 0) };
-  return { pet, petFeedLog, habitCheckIn, journalEntry, weeklyReview } as never;
+  const todo = { count: vi.fn(async () => opts.todosCompleted ?? 0) };
+  return { pet, petFeedLog, habitCheckIn, journalEntry, weeklyReview, todo } as never;
 }
 
 describe("pet repository", () => {
@@ -147,7 +149,18 @@ describe("pet repository", () => {
       const total = await countEarnedFoodToday("user_1", DAY, NOW, db);
       expect(total).toBe(FOOD_PER_HABIT + 3);
     });
-  });
+
+    // Given five todos were completed today,
+    // When we total the day's food,
+    // Then todos add only the daily cap of 3, counted from today's done todos for this user.
+    it("adds capped todo food counted from todos done today", async () => {
+      const db = makeDb({ completedHabits: 1, todosCompleted: 5 });
+      const total = await countEarnedFoodToday("user_1", DAY, NOW, db);
+      expect(total).toBe(FOOD_PER_HABIT + 3);
+      expect((db as never as { todo: { count: ReturnType<typeof vi.fn> } }).todo.count).toHaveBeenCalledWith({
+        where: { userId: "user_1", status: "done", completedOn: DAY },
+      });
+    });  });
 
   describe("feedPet — shared food pool", () => {
     // SCENARIO: the user does not complete any habit and does not journal.

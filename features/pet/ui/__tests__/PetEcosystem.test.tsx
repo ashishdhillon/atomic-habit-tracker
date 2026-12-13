@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, within, render, renderHook, screen, waitFor } 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StoreContextProvider } from "@/components/StoreProvider";
-import { testHabit, testStoreContext } from "@/lib/test/fixtures";
+import { testHabit, testStoreContext, testTodo } from "@/lib/test/fixtures";
 import { todayKey } from "@/lib/helpers";
 import type { Pet } from "@/lib/types";
 
@@ -91,6 +91,26 @@ describe("PetEcosystem", () => {
     expect((screen.getByRole("button", { name: "Feed" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("earns capped food from todos done today and drops it when one is reopened", () => {
+    // Given two todos done today, one done yesterday, and one reopened (completedOn cleared)
+    const store = testStoreContext({
+      habits: [],
+      todos: [
+        testTodo({ id: "t1", status: "done", completedOn: todayKey() }),
+        testTodo({ id: "t2", status: "done", completedOn: todayKey() }),
+        testTodo({ id: "t3", status: "done", completedOn: "2000-01-01" }),
+        testTodo({ id: "t4", status: "todo", completedOn: null }),
+      ],
+      pets: [makePet({ satiety: 0 })],
+      petFeedsUsedToday: 0,
+    });
+
+    // When the ecosystem renders
+    renderEcosystem(store);
+
+    // Then only today's two completed todos fund food (one unit each)
+    expect(screen.getByText("2")).toBeTruthy();
+  });
   it("shows the pet's age and lifetime feeds", () => {
     // Given a freshly-hatched pet that has been fed twice
     const store = testStoreContext({

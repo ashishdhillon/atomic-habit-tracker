@@ -16,6 +16,15 @@ export const FOOD_PER_HABIT = 3;
 /** Food earned per journalling activity (Journal entry, habit note, weekly review). */
 export const FOOD_PER_JOURNAL = 1;
 
+/** Food earned per todo completed today — a small bonus for finishing chores. */
+export const FOOD_PER_TODO = 1;
+
+/**
+ * The most food todos can earn in one day. Splitting one task into many tiny
+ * todos can't farm food: after 3 completed todos, extra todos earn nothing more.
+ */
+export const MAX_TODO_FOOD_PER_DAY = 3;
+
 /** The raw counts of today's food-earning activities. */
 export interface FoodSourceCounts {
   /** Habits checked off today. */
@@ -26,14 +35,18 @@ export interface FoodSourceCounts {
   habitJournals: number;
   /** Weekly reviews saved/updated today. */
   weeklyReviews: number;
+  /** Todos marked done today (reopening one clears its completion day). */
+  todosCompleted: number;
 }
 
 /**
  * Total food earned today from all sources. Habits are worth FOOD_PER_HABIT each;
- * every reflective activity is worth FOOD_PER_JOURNAL. This is the "earned" half
- * of the shared pool — the "spent" half is the sum of PetFeedLog amounts.
+ * every reflective activity is worth FOOD_PER_JOURNAL; completed todos add
+ * FOOD_PER_TODO each, but never more than MAX_TODO_FOOD_PER_DAY in total. This is
+ * the "earned" half of the shared pool — the "spent" half is the sum of PetFeedLog amounts.
  */
 export function earnedFoodFrom(counts: FoodSourceCounts): number {
   const reflections = counts.journalEntries + counts.habitJournals + counts.weeklyReviews;
-  return counts.habitsCompleted * FOOD_PER_HABIT + reflections * FOOD_PER_JOURNAL;
+  const todoFood = Math.min(counts.todosCompleted * FOOD_PER_TODO, MAX_TODO_FOOD_PER_DAY);
+  return counts.habitsCompleted * FOOD_PER_HABIT + reflections * FOOD_PER_JOURNAL + todoFood;
 }

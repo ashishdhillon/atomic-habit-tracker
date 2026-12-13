@@ -356,7 +356,7 @@ The styling layer is intentionally modular. There is **no monolithic global styl
 
 Rules that make raising a pet meaningful:
 
-- **Feed power.** Completing a habit grants **3 feeds**; every reflective act — a Journal entry, a habit journal note, or a saved Weekly Review — grants **1** (`features/pet/model/food.ts`, `earnedFoodFrom`).
+- **Feed power.** Completing a habit grants **3 feeds**; every reflective act — a Journal entry, a habit journal note, or a saved Weekly Review — grants **1**; each todo completed today grants **1**, capped at **3 a day** (reopening withdraws it) (`features/pet/model/food.ts`, `earnedFoodFrom`).
 - **Survival.** Decay is gentle: **one feed per day keeps any pet alive** (even the hungriest temperament). Neglect empties satiety, then drains health over ~4 days to permanent death.
 - **Shared daily pool.** `availableFood = earnedToday − feedsUsedToday`, spent across all pets via the feed stepper.
 - **Caps.** At most **3 alive pets** at once, and only **one adoption per calendar month** — but **releasing a pet immediately frees that month's slot**, so a delete-then-adopt works instantly.

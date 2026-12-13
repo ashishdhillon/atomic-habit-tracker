@@ -17,7 +17,7 @@ description: Data model, pure engine, mutation API, store wiring, and UI for the
 | Evolution | `features/pet/model/evolution.ts` — stage ladder, `stageForFeeds`, `feedsUntilNextStage`, `didEvolve` |
 | Simulation | `features/pet/model/simulation.ts` — per-day vitals decay, feeding, permanent death |
 | Mood | `features/pet/model/mood.ts` — `deriveMood(vitals, ctx)` → 8 moods + idle animation |
-| Food economy | `features/pet/model/food.ts` — `FOOD_PER_HABIT`, `FOOD_PER_JOURNAL`, `earnedFoodFrom` |
+| Food economy | `features/pet/model/food.ts` — `FOOD_PER_HABIT`, `FOOD_PER_JOURNAL`, `FOOD_PER_TODO`, `MAX_TODO_FOOD_PER_DAY`, `earnedFoodFrom` |
 | Age label | `features/pet/model/age.ts` — `formatAge(ageMs)` |
 | World | `features/pet/model/world.ts` — seeded `generateWorld(seed, theme)` (meadow/metal/fantasy/ocean/desert/cosmic), stair-stepped pixel terrain; pets stand on `groundYAt(world, x)`. Rendered by `features/pet/ui/world/PetWorld.tsx`; Fly/theme chips regenerate scenery client-side (not persisted) |
 | Living ecosystem | `personality.ts` (3 traits + ambition from seed), `ecosystem.ts` / `ecosystem-decide.ts` (pure client-only utility AI over 8 needs), `chatter.ts` (speech); ticked every 250 ms by `ui/world/useEcosystem.ts`, not persisted; `PetStatusPanel.tsx` shows needs, traits and the event log |
@@ -43,11 +43,12 @@ description: Data model, pure engine, mutation API, store wiring, and UI for the
 
 - **`FOOD_PER_HABIT = 3`** — each habit completed today grants 3 feeds.
 - **`FOOD_PER_JOURNAL = 1`** — each reflective act grants 1: a Journal-tab entry, a habit journal note, and a saved Weekly Review.
-- `earnedFoodFrom({ habitsCompleted, journalEntries, habitJournals, weeklyReviews })` totals them.
+- **`FOOD_PER_TODO = 1`**, capped at **`MAX_TODO_FOOD_PER_DAY = 3`** — each todo completed today grants 1, but todos never add more than 3 a day (no farming by splitting tasks). Reopening a todo clears `completedOn`, so its food is withdrawn automatically (spent food is never refunded).
+- `earnedFoodFrom({ habitsCompleted, journalEntries, habitJournals, weeklyReviews, todosCompleted })` totals them.
 
 **Shared daily pool:** `availableFood = earnedToday − feedsUsedToday`.
-- Server: `countEarnedFoodToday(userId, dateKey, now, db)` counts habits (`done`), journal entries, habit-journal notes (`journal != null`) by `dateKey`, and weekly reviews by `updatedAt` within today's **local-day window**. `countFeedsUsedToday` sums `PetFeedLog.amount`.
-- Client: `usePetEcosystem` (used by `PetEcosystem`) mirrors the same counts from store arrays (habits' `history[today]`, `store.journal` by `date`, `store.weeklyReviews` by `updatedAt` local-day) because the `(root)` layout does **not** re-run on client-side nav, so optimistic food must be computed client-side too.
+- Server: `countEarnedFoodToday(userId, dateKey, now, db)` counts habits (`done`), journal entries, habit-journal notes (`journal != null`) by `dateKey`, and weekly reviews by `updatedAt` within today's **local-day window**, plus todos with `{ status: 'done', completedOn: dateKey }`. `countFeedsUsedToday` sums `PetFeedLog.amount`.
+- Client: `usePetEcosystem` (used by `PetEcosystem`) mirrors the same counts from store arrays (habits' `history[today]`, `store.journal` by `date`, `store.weeklyReviews` by `updatedAt` local-day, `store.todos` done with `completedOn === todayKey()`) because the `(root)` layout does **not** re-run on client-side nav, so optimistic food must be computed client-side too.
 
 ## 4. Simulation & survival (`features/pet/model/simulation.ts`)
 

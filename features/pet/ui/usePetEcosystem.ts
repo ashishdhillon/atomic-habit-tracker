@@ -81,6 +81,8 @@ export function usePetEcosystem(): PetEcosystemState {
     journalEntries: store.journal.filter((entry) => entry.date === today).length,
     weeklyReviews: store.weeklyReviews.filter((review) => isSameLocalDay(new Date(review.updatedAt), nowDate))
       .length,
+    // Reopening clears completedOn, so a reopened todo stops counting straight away.
+    todosCompleted: store.todos.filter((todo) => todo.status === "done" && todo.completedOn === today).length,
   });
 
   const alive = views.filter((view) => view.vitals.isAlive);

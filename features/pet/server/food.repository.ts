@@ -55,14 +55,16 @@ export async function countEarnedFoodToday(
   validateDatabaseUrl();
   const { start, end } = localDayWindow(now);
 
-  const [habitsCompleted, journalEntries, habitJournals, weeklyReviews] = await Promise.all([
+  const [habitsCompleted, journalEntries, habitJournals, weeklyReviews, todosCompleted] = await Promise.all([
     countCompletedHabitsToday(userId, dateKey, db),
     db.journalEntry.count({ where: { userId, dateKey } }),
     // A habit check-in counts as journalling only when it actually carries a note.
     db.habitCheckIn.count({ where: { userId, dateKey, journal: { not: null } } }),
     // Weekly reviews have no dateKey, so we count those saved within today's window.
     db.weeklyReview.count({ where: { userId, updatedAt: { gte: start, lt: end } } }),
+    // Todos finished today. Reopening a todo clears completedOn, so its food is withdrawn.
+    db.todo.count({ where: { userId, status: "done", completedOn: dateKey } }),
   ]);
 
-  return earnedFoodFrom({ habitsCompleted, journalEntries, habitJournals, weeklyReviews });
+  return earnedFoodFrom({ habitsCompleted, journalEntries, habitJournals, weeklyReviews, todosCompleted });
 }
