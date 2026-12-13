@@ -20,7 +20,7 @@ import styles from "./IdentityView.module.css";
  * habits, weekly vote trend and the weekly reviews linked to it.
  */
 export function IdentityView() {
-  const { habits, identity, setIdentity, weeklyReviews, streak } = useStoreContext();
+  const { habits, identity, setIdentity, weeklyReviews, todos, streak } = useStoreContext();
 
   useEffect(() => {
     clientLogger.info("Page viewed", { page: "identity" });
@@ -56,7 +56,7 @@ export function IdentityView() {
           </div>
         </TabPanel>
         <TabPanel value="progress">
-          <IdentityProgress habits={habits} reviews={weeklyReviews} streak={streak} />
+          <IdentityProgress habits={habits} reviews={weeklyReviews} todos={todos} streak={streak} />
         </TabPanel>
       </Tabs>
     </div>

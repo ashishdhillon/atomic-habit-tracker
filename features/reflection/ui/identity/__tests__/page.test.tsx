@@ -2,13 +2,15 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { dateAdd, fmt, todayKey } from "@/lib/helpers";
-import type { Habit, WeeklyReview } from "@/lib/types";
+import { testTodo } from "@/lib/test/fixtures";
+import type { Habit, Todo, WeeklyReview } from "@/lib/types";
 
 const storeMock = vi.hoisted(() => ({
   habits: [] as Habit[],
   identity: { statement: "I show up", values: ["Curious", "Calm"] },
   setIdentity: vi.fn(),
   weeklyReviews: [] as WeeklyReview[],
+  todos: [] as Todo[],
   streak: vi.fn(() => 4),
 }));
 
@@ -30,6 +32,7 @@ afterEach(() => {
   vi.clearAllMocks();
   storeMock.habits = [];
   storeMock.weeklyReviews = [];
+  storeMock.todos = [];
   storeMock.identity = { statement: "I show up", values: ["Curious", "Calm"] };
 });
 
@@ -179,8 +182,26 @@ describe("IdentityView", () => {
       expect(card.getByText("Read every night")).toBeTruthy();
     });
 
-    it("invites creating a habit when there are no identities yet", () => {
-      // Given: no habits or reviews
+    it("shows how many linked todos are done without changing the vote total", () => {
+      // Given: a runner habit with 3 votes, two done todos linked to "a runner" and one still open
+      storeMock.habits = [habitWithVotes("r", "a runner", 3)];
+      storeMock.todos = [
+        testTodo({ id: "t1", status: "done", identities: ["a runner"] }),
+        testTodo({ id: "t2", status: "done", identities: ["a runner"] }),
+        testTodo({ id: "t3", status: "todo", identities: ["a runner"] }),
+      ];
+      render(<IdentityView />);
+
+      // When: the user opens the Progress tab
+      fireEvent.click(screen.getByRole("tab", { name: "Progress" }));
+
+      // Then: the card shows "2 todos done" and still 3 votes
+      const card = within(screen.getByRole("region", { name: "I am a runner" }));
+      expect(card.getByText("2 todos done")).toBeTruthy();
+      expect(card.getByText("3").closest("p")?.textContent).toBe("3 votes");
+    });
+
+    it("invites creating a habit when there are no identities yet", () => {      // Given: no habits or reviews
       render(<IdentityView />);
 
       // When: the user opens the Progress tab
