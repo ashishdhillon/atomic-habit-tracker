@@ -35,10 +35,10 @@ import {
   nextPosition,
   reconcileTodos,
   reinsertTodo,
-  restoreTodo,
   todoFromDraft,
 } from "./model/todo-local";
 import { todoRefusalMessage } from "./model/todo-refusals";
+import { useTodoChanges } from "./store-changes";
 import { useOlderDoneTodos } from "./store-older-done";
 import { useTodoPlacement } from "./store-placement";
 
@@ -118,41 +118,9 @@ export function useTodosSlice(
   /**
    * Optimistically replace one todo, then reconcile with the server's answer
    * (including a recurring successor added or removed). Shared by update,
-   * move, complete and reopen.
+   * move, complete and reopen; changes to one todo are queued (see store-changes).
    */
-  const changeTodo = useCallback(
-    async <R extends { ok: true; todo: Todo; next?: Todo | null; removedNextId?: string | null } | Refusal>(
-      id: string,
-      change: (todo: Todo) => Todo,
-      action: () => Promise<R>,
-      log: { info: string; event: string; toast: string; context?: Record<string, unknown> },
-    ) => {
-      const previous = todosRef.current.find((todo) => todo.id === id);
-      if (!previous) {
-        showToast(log.toast, todoRefusalMessage("not_found"));
-        return false;
-      }
-      const result = await optimistic<R>({
-        apply: () => {
-          setTodos((current) => current.map((todo) => (todo.id === id ? change(todo) : todo)));
-          clientLogger.info(log.info, { event: log.event, todoId: id, ...log.context });
-          return () => setTodos((current) => restoreTodo(current, previous));
-        },
-        action,
-        isRefused: (answer) => !answer.ok,
-        onRefused: refused(log.toast, `${log.event}_refused`),
-        onSuccess: (answer) => {
-          if (!answer.ok) return;
-          setTodos((current) => reconcileTodos(current, id, answer.todo, answer));
-        },
-        failure: { log: `${log.info} failed`, event: `${log.event}_failed`, context: { todoId: id }, toast: log.toast },
-        showToast,
-      });
-      return result?.ok === true;
-    },
-    [refused, setTodos, showToast],
-  );
-
+  const changeTodo = useTodoChanges({ todosRef, setTodos, showToast, refused });
   /** Add a todo instantly under a temporary id, then swap in the saved one. */
   const createTodo = useCallback(
     async (draft: TodoDraft) => {
