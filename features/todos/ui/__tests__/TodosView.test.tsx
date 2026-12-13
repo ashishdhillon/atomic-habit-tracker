@@ -7,6 +7,15 @@ import type { StoreState, Todo } from "@/lib/types";
 
 import { TodosView } from "../todos/TodosView";
 
+// The Board and Week tabs are loaded on demand; stand-ins keep this test about
+// the page itself (the real views have their own tests).
+vi.mock("../board/TodoBoard", () => ({
+  TodoBoard: ({ todos }: { todos: Todo[] }) => <p>Board view with {todos.length} todos</p>,
+}));
+vi.mock("../week/TodoWeek", () => ({
+  TodoWeek: ({ todos }: { todos: Todo[] }) => <p>Week view with {todos.length} todos</p>,
+}));
+
 /**
  * Component tests for the /todos page List view: todos are grouped into the
  * right sections, late todos are flagged, the empty state invites a first
@@ -192,5 +201,30 @@ describe("TodosView list", () => {
     // Then: adding is blocked with an explanation
     expect((screen.getByRole("button", { name: "New todo" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole("status").textContent).toMatch(/50 open todos/);
+  });
+});
+
+describe("TodosView tabs", () => {
+  afterEach(() => cleanup());
+
+  it("starts on the List tab and switches to the Board and Week views", async () => {
+    // Given: two todos on the page
+    renderView({ todos: [testTodo({ id: "a", title: "Stretch" }), testTodo({ id: "b", title: "Plan" })] });
+    const tabs = within(screen.getByRole("tablist", { name: "Todo views" }));
+    expect(tabs.getByRole("tab", { name: "List" }).getAttribute("aria-selected")).toBe("true");
+
+    // When: the Board tab is chosen
+    fireEvent.click(tabs.getByRole("tab", { name: "Board" }));
+
+    // Then: the board loads with the same todos and the list is hidden
+    expect(await screen.findByText("Board view with 2 todos")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Stretch/ })).toBeNull();
+
+    // When: the Week tab is chosen
+    fireEvent.click(tabs.getByRole("tab", { name: "Week" }));
+
+    // Then: the week view loads
+    expect(await screen.findByText("Week view with 2 todos")).toBeTruthy();
+    expect(tabs.getByRole("tab", { name: "Week" }).getAttribute("aria-selected")).toBe("true");
   });
 });
