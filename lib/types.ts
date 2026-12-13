@@ -105,8 +105,19 @@ export interface StoreState {
   feedPet: (petId: string, amount: number) => Promise<void>;
   buryPet: (petId: string) => Promise<void>;
   deletePet: (petId: string) => Promise<void>;
-  /** The user's todos (open, plus recently done). Mutations arrive with the todos store slice. */
+  /** The user's todos (open, plus recently done). */
   todos: Todo[];
+  /**
+   * Todo mutations (optimistic, see `features/todos/store.ts`). Each resolves
+   * `true` once the server saved the change, `false` after a refusal or error
+   * (the change is rolled back and a toast explains why).
+   */
+  createTodo: (draft: TodoDraft) => Promise<boolean>;
+  updateTodo: (id: string, patch: TodoPatch) => Promise<boolean>;
+  moveTodo: (id: string, move: TodoMove) => Promise<boolean>;
+  completeTodo: (id: string) => Promise<boolean>;
+  reopenTodo: (id: string, status?: "todo" | "doing") => Promise<boolean>;
+  deleteTodo: (id: string) => Promise<boolean>;
   toast: ToastState | null;
   showToast: (msg: string, sub?: string) => void;
   streak: (habit: Habit) => number;
@@ -214,6 +225,31 @@ export interface Todo {
   position: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What the todo editor sends to create a todo (mirrors the create contract's input). */
+export interface TodoDraft {
+  title: string;
+  notes?: string;
+  status?: "todo" | "doing";
+  favorite?: boolean;
+  dueDate?: string | null;
+  weekOf?: string | null;
+  estimateMinutes?: number | null;
+  recurrence?: TodoRecurrence | null;
+  habitIds?: string[];
+  identities?: string[];
+}
+
+/** An edit: only the fields sent are changed. Status changes go through move/complete/reopen. */
+export type TodoPatch = Partial<Omit<TodoDraft, "status">>;
+
+/** A drag/drop or "Move to..." move: a new status, position, due date and/or week. */
+export interface TodoMove {
+  status?: TodoStatus;
+  position?: number;
+  dueDate?: string | null;
+  weekOf?: string | null;
 }
 
 export interface StoreSnapshot {

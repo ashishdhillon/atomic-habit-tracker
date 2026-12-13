@@ -34,7 +34,7 @@ export function useStore(backendSnapshot: StoreSnapshot = defaultSnapshot): Stor
   const reflectionSlice = useReflectionSlice(backendSnapshot);
   const settingsSlice = useSettingsSlice(backendSnapshot, showToast);
   const petSlice = usePetSlice(backendSnapshot, showToast);
-  const todosSlice = useTodosSlice(backendSnapshot);
+  const todosSlice = useTodosSlice(backendSnapshot, showToast);
 
   return useMemo(
     () => ({
