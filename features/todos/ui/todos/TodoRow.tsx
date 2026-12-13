@@ -1,9 +1,9 @@
 "use client";
 
-import { Pencil, Star, Trash2 } from "lucide-react";
+import { Pencil, Sprout, Star, Trash2 } from "lucide-react";
 
 import { IconButton } from "@/components/ui";
-import { isPendingTodo } from "@/features/todos";
+import { isPendingTodo, isRecurring } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
 
 import styles from "./TodoRow.module.css";
@@ -19,8 +19,9 @@ interface TodoRowProps {
 
 /**
  * TodoRow — one todo in the List view: a tick box to finish it, the title and
- * its facts, and buttons to favourite, edit or delete it. While a new todo is
- * still being saved its buttons are disabled.
+ * its facts, and buttons to favourite, edit or delete it. An open recurring
+ * todo also offers "Turn into habit", which opens the new-habit wizard
+ * pre-filled from it. While a new todo is still being saved its buttons are disabled.
  */
 export function TodoRow({ todo, today, habits, onEdit }: TodoRowProps) {
   const { toggleDone, toggleFavorite, remove } = useTodoActions();
@@ -49,6 +50,13 @@ export function TodoRow({ todo, today, habits, onEdit }: TodoRowProps) {
           disabled={pending}
           onClick={() => void toggleFavorite(todo)}
         />
+        {isRecurring(todo) && !done && !pending ? (
+          <IconButton
+            aria-label={`Turn "${todo.title}" into a habit`}
+            icon={<Sprout />}
+            href={`/habits/new?fromTodo=${encodeURIComponent(todo.id)}`}
+          />
+        ) : null}
         <IconButton aria-label={`Edit "${todo.title}"`} icon={<Pencil />} disabled={pending} onClick={() => onEdit(todo)} />
         <IconButton
           aria-label={`Delete "${todo.title}"`}

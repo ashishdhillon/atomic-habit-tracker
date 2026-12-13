@@ -193,8 +193,24 @@ describe("TodosView list", () => {
     expect(screen.getByRole("dialog", { name: "Edit todo" })).toBeTruthy();
   });
 
-  it("disables New todo at 50 open todos and says why", () => {
-    // Given / When: 50 open todos
+  it("offers Turn into habit only on open recurring todos", () => {
+    // Given: an open weekly todo, a one-off todo and a finished weekly todo
+    renderView({
+      todos: [
+        testTodo({ id: "rec", title: "Water plants", recurrence: { kind: "weekly", weekdays: [6] } }),
+        testTodo({ id: "one", title: "Book dentist" }),
+        testTodo({ id: "old", title: "Old chore", status: "done", completedOn: "2030-01-08", recurrence: { kind: "daily" } }),
+      ],
+    });
+
+    // Then: only the open recurring todo links to the pre-filled habit wizard
+    const link = screen.getByRole("link", { name: 'Turn "Water plants" into a habit' });
+    expect(link.getAttribute("href")).toBe("/habits/new?fromTodo=rec");
+    expect(screen.queryByRole("link", { name: 'Turn "Book dentist" into a habit' })).toBeNull();
+    expect(screen.queryByRole("link", { name: 'Turn "Old chore" into a habit' })).toBeNull();
+  });
+
+  it("disables New todo at 50 open todos and says why", () => {    // Given / When: 50 open todos
     const todos = Array.from({ length: 50 }, (_, index) => testTodo({ id: `t${index}`, title: `Task ${index}` }));
     renderView({ todos });
 

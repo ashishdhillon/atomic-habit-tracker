@@ -39,13 +39,15 @@ export type HabitsSlice = Pick<
 export function useHabitsSlice(
   snapshot: Pick<StoreSnapshot, "habits" | "formationVerdicts">,
   showToast: ShowToast,
+  /** Called after a habit made from a todo is saved, so the todos list can drop it. */
+  onTodoPromoted?: (todoId: string) => void,
 ): HabitsSlice {
   const [habits, setHabits] = useState<Habit[]>(snapshot.habits);
   const [formationVerdicts, setFormationVerdicts] = useState<FormationVerdict[]>(snapshot.formationVerdicts);
   const updateHabitVersion = useRef(0);
   const { toggleHabit, logCheckIn } = useCheckInMutations(setHabits, showToast);
 
-  const addHabit = useCallback((draft: HabitDraft) => {
+  const addHabit = useCallback((draft: HabitDraft, fromTodoId?: string) => {
     const tempId = `pending-${Date.now()}`;
     setHabits((currentHabits) => [
       ...currentHabits,
@@ -68,7 +70,7 @@ export function useHabitsSlice(
     });
 
     void optimistic({
-      action: () => createHabitAction(draft),
+      action: () => (fromTodoId ? createHabitAction(draft, fromTodoId) : createHabitAction(draft)),
       isRefused: (result) => !result.ok,
       onRefused: (result) => {
         if (result.ok) {
@@ -98,6 +100,8 @@ export function useHabitsSlice(
         setHabits((currentHabits) =>
           currentHabits.map((habit) => (habit.id === tempId ? result.habit : habit)),
         );
+        // The server deleted the source todo; mirror that in the client list.
+        if (fromTodoId) onTodoPromoted?.(fromTodoId);
       },
       failure: {
         log: "Habit creation failed",
@@ -105,7 +109,7 @@ export function useHabitsSlice(
         context: { habitId: tempId },
       },
     });
-  }, [showToast]);
+  }, [showToast, onTodoPromoted]);
 
   const updateHabit = useCallback((id: string, patch: Partial<Habit>) => {
     const version = ++updateHabitVersion.current;

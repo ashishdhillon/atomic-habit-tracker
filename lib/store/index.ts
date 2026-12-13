@@ -28,13 +28,14 @@ export { defaultSnapshot };
 
 export function useStore(backendSnapshot: StoreSnapshot = defaultSnapshot): StoreState {
   const { toast, showToast } = useToast();
-  const habitsSlice = useHabitsSlice(backendSnapshot, showToast);
+  const todosSlice = useTodosSlice(backendSnapshot, showToast);
+  // A habit made from a recurring todo removes that todo, so habits tell todos.
+  const habitsSlice = useHabitsSlice(backendSnapshot, showToast, todosSlice.forgetTodo);
   // Stacks are a view over habits, so the stacks slice patches the habit list.
   const stacksSlice = useStacksSlice(habitsSlice.setHabits);
   const reflectionSlice = useReflectionSlice(backendSnapshot);
   const settingsSlice = useSettingsSlice(backendSnapshot, showToast);
   const petSlice = usePetSlice(backendSnapshot, showToast);
-  const todosSlice = useTodosSlice(backendSnapshot, showToast);
 
   return useMemo(
     () => ({

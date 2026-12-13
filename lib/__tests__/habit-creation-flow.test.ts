@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { habitCreateSchema } from "@/features/habits/contracts";
 import { createHabitAction } from "@/features/habits/actions";
-import { testHabit } from "@/lib/test/fixtures";
+import { testHabit, testTodo } from "@/lib/test/fixtures";
 import { useStore } from "@/lib/store";
 
 // ---------------------------------------------------------------------------
@@ -213,8 +213,35 @@ describe("addHabit store optimistic behavior", () => {
     expect(result.current.habits.some((h) => h.id.startsWith("pending-"))).toBe(false);
   });
 
-  it("rolls back the optimistic add and shows a Toast when the server refuses with the cap reason", async () => {
-    // Given: a server that refuses the create because the active-habit cap is hit
+  it("removes the source todo once a habit made from it is saved, and keeps it on a cap refusal", async () => {
+    // Given: a recurring todo, and two creates from it — one refused, one saved
+    const todo = testTodo({ id: "todo_water", title: "Water plants", recurrence: { kind: "daily" } });
+    vi.mocked(createHabitAction)
+      .mockResolvedValueOnce({ ok: false, reason: "cap" })
+      .mockResolvedValueOnce({ ok: true, habit: testHabit({ id: "server_7", name: "Water plants" }) });
+    const { result } = renderHook(() => useStore({ ...makeSnapshot([]), todos: [todo] }));
+
+    // When: the first create is refused by the cap
+    await act(async () => {
+      result.current.addHabit({ name: "Water plants", identity: "gardener" }, "todo_water");
+      await Promise.resolve();
+    });
+
+    // Then: the todo is still there
+    expect(result.current.todos.map((t) => t.id)).toEqual(["todo_water"]);
+
+    // When: the second create succeeds
+    await act(async () => {
+      result.current.addHabit({ name: "Water plants", identity: "gardener" }, "todo_water");
+      await Promise.resolve();
+    });
+
+    // Then: the server was told the source todo, and the todo left the list
+    expect(createHabitAction).toHaveBeenLastCalledWith(expect.objectContaining({ name: "Water plants" }), "todo_water");
+    expect(result.current.todos).toEqual([]);
+  });
+
+  it("rolls back the optimistic add and shows a Toast when the server refuses with the cap reason", async () => {    // Given: a server that refuses the create because the active-habit cap is hit
     let resolveCreate!: (result: { ok: false; reason: "cap" }) => void;
     vi.mocked(createHabitAction).mockReturnValueOnce(
       new Promise((resolve) => { resolveCreate = resolve; }),

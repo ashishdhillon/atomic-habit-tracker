@@ -78,7 +78,8 @@ export interface StoreState {
   setHabits: (habits: Habit[]) => void;
   toggleHabit: (id: string, dateKey?: string, payload?: Partial<CheckIn> | null) => void;
   logCheckIn: (id: string, payload: Partial<CheckIn>, dateKey?: string) => void;
-  addHabit: (draft: HabitDraft) => void;
+  /** romTodoId: the recurring todo this habit replaces; it is removed once the habit is saved. */
+  addHabit: (draft: HabitDraft, fromTodoId?: string) => void;
   updateHabit: (id: string, patch: Partial<Habit>) => void;
   applyStackMutation: (input: StackMutationInput) => Promise<void>;
   deleteHabit: (id: string) => void;

@@ -43,7 +43,10 @@ import { todoRefusalMessage } from "./model/todo-refusals";
 export type TodosSlice = Pick<
   StoreState,
   "todos" | "createTodo" | "updateTodo" | "moveTodo" | "completeTodo" | "reopenTodo" | "deleteTodo"
->;
+> & {
+  /** Drop a todo from the list without a server call (the server already removed it). */
+  forgetTodo: (id: string) => void;
+};
 
 /** Any `{ ok: false, reason }` answer from a todo action. */
 type Refusal = { ok: false; reason: string };
@@ -239,8 +242,14 @@ export function useTodosSlice(snapshot: Pick<StoreSnapshot, "todos">, showToast:
     [refused, setTodos, showToast],
   );
 
+  // Used when a recurring todo is turned into a habit: the habit action deletes it on the server.
+  const forgetTodo = useCallback(
+    (id: string) => setTodos((current) => current.filter((todo) => todo.id !== id)),
+    [setTodos],
+  );
+
   return useMemo(
-    () => ({ todos, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo }),
-    [todos, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo],
+    () => ({ todos, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo, forgetTodo }),
+    [todos, createTodo, updateTodo, moveTodo, completeTodo, reopenTodo, deleteTodo, forgetTodo],
   );
 }
