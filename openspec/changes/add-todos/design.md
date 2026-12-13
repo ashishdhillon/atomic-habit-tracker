@@ -69,7 +69,7 @@
 3. **Caps.**
    - `model/todo-caps.ts` exports `MAX_OPEN_TODOS = 50` and `MAX_OPEN_RECURRING = 10`.
    - The repository counts inside the write transaction for create, reopen, edit-to-recurring and moves out of Done. On breach it returns a typed `TodoCapError`, the same pattern as the habit cap.
-   - Each of those transactions (and the backup import's todo transaction) first takes a per-user Postgres advisory lock, `lockUserTodos(tx, userId)` (`pg_advisory_xact_lock(hashtext(userId))`), so two concurrent writes cannot both read 49 and pass the cap.
+   - Each of those transactions (plus complete, and the backup import's todo transaction) first takes a per-user Postgres advisory lock, `lockUserTodos(tx, userId)` (`pg_advisory_xact_lock(hashtext(userId))`), so two concurrent writes cannot both read 49 and pass the cap.
    - The client's early check does not count a reopened todo's still-open successor, since the server deletes it in the same write.
    - Completing a recurring todo swaps one open row for another, so the count stays the same and needs no cap check.
    - Backup import skips open todos past either cap and adds them to the import's existing `skipped` count (no separate counter). Done todos are never capped.
@@ -80,11 +80,13 @@
    - `countEarnedFoodToday()` counts `Todo` rows with `completedOn = today`.
    - Reopening clears `completedOn`, so the food is withdrawn automatically.
    - Spent food is never refunded. Like other sources, if a reopen drops "earned" below "spent", feeding is simply blocked until more is earned.
+   - Feeding the pet checks food against the same day as todo completions: the browser's `dateKey`, accepted by the shared `userDayKey()` helper (`lib/server/user-day.ts`) only within one day of the server's UTC today.
 
 5. **Identity progress.**
    - `buildIdentityProgress()` takes an optional `todos` input and adds `todosDone` per identity, without touching `totalVotes`.
    - Identities that appear only on todos are included, the same way identities that appear only on reviews are.
-   - The snapshot only loads done todos from the last 30 days, so it also carries `olderTodoIdentityCounts` (done todos completed before that window, counted per identity label) and the window start. `buildIdentityProgress()` adds these to the loaded todos, so totals stay all-time.
+   - The snapshot only loads done todos from the last 30 days, so it also carries `olderTodoIdentityCounts` (done todos completed before that window, counted per identity label) and the window start. `buildIdentityProgress()` counts every loaded done todo plus these counts, so totals stay all-time.
+   - The counts only ever describe todos that are not loaded. When "Load older" brings todos in, the store subtracts their identities from the counts, so each done todo is counted exactly once and later reopens, deletes or identity edits on it change the totals.
 
 6. **UI and bundle.**
    - `app/(root)/todos/page.tsx` renders `TodosView` from `@/features/todos/ui`.
@@ -108,12 +110,14 @@
    - `todos: Todo[]` is added to the store snapshot, using the existing optimistic pattern.
    - Mutations: `createTodo`, `updateTodo`, `moveTodo` (status, due date, week, position), `completeTodo`, `reopenTodo` and `deleteTodo`.
    - The client checks caps to disable "Add" early, but the server is authoritative.
-   - Writes to the same todo are queued one after another. The store remembers the last server-confirmed version of each todo; a failed write falls back to that version with any still-queued later changes re-applied, and a successful write does not overwrite a newer pending change.
+   - Writes to the same todo (including delete) are queued one after another. The store remembers the last server-confirmed version of each todo; a failed write falls back to that version with any still-queued later changes re-applied, and a successful write does not overwrite a newer pending change.
    - Complete and move send the browser's local day (`dateKey`). The server uses it for `completedOn` only when it is a real date within one day of the server's UTC today; otherwise it uses its own day.
    - Ordering: after a drag or "Move to..." the client computes the target column's full order and calls `reorderTodosAction(ids)` (at most 60 ids, deduplicated). One transaction sets `position = index` for exactly those ids owned by the user, so integer positions never collide.
+   - Only open cards are reordered by hand (bounded by the 50 open cap). Done is always sorted by `completedOn` desc, then `updatedAt` desc; dropping a card into Done only completes it, and dragging within Done does nothing.
    - Older history: the Done section has a "Load older" button that calls `listDoneTodosAction({ before, limit })` (default the 30-day cutoff, 30 per page, max 50), ordered by `completedOn` desc then id, with a keyset cursor. Results are merged into the store, deduplicated by id.
 10. **Backups.**
    - The backup todo schema reuses the todos contract checks: real calendar dates, a Monday `weekOf`, and a due date required for recurrence.
+   - A done todo must carry `completedOn`; otherwise the file is invalid (it would import with no day and vanish from history). Open todos are imported with `completedOn` cleared.
    - A restored `generatedFromId` is kept only when it points to the user's own todo (already in the database or restored in the same import); otherwise it is cleared, so a crafted backup cannot block another user's series.
    - Editing a todo validates only newly added habit links; existing links, even to archived habits, may stay.
 

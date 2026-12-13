@@ -186,6 +186,10 @@ The system SHALL provide a Board view with To do, Doing and Done columns. Moving
 - **WHEN** a column holds a, b, c and the user drops c above a
 - **THEN** the saved order is c, a, b
 
+#### Scenario: Done is ordered by completion
+- **WHEN** the user drops a card into the Done column, or drags a card within it
+- **THEN** the todo is completed (or left as is) and Done stays sorted newest completion first
+
 ### Requirement: Week view
 The system SHALL provide a Week view of the current Monday-Sunday week with one column per day and a "This week" lane for allocated undated todos. Moving a card to a day SHALL set its due date to that day.
 
@@ -194,7 +198,7 @@ The system SHALL provide a Week view of the current Monday-Sunday week with one 
 - **THEN** its due date becomes this week's Thursday
 
 ### Requirement: Moving cards is accessible
-Every move available by drag and drop SHALL also be available through a "Move to..." menu and by keyboard, and SHALL be announced to assistive technology. Animations SHALL honour reduced-motion preferences.
+Every move available by drag and drop SHALL also be available through a "Move to..." menu and by keyboard, and SHALL be announced to assistive technology. Animations SHALL honour reduced-motion preferences. Tick boxes, drag handles and "Move to..." controls SHALL have a tap area of at least 44px.
 
 #### Scenario: Keyboard move
 - **WHEN** a keyboard user opens "Move to..." on a card and chooses Done
@@ -212,5 +216,5 @@ The system SHALL include todos, with their habit and identity links, in backup e
 - **THEN** the todos, statuses, due dates, recurrence and links match the original
 
 #### Scenario: Invalid todo dates in a backup
-- **WHEN** a backup todo has an impossible date, a `weekOf` that is not a Monday, or recurrence without a due date
+- **WHEN** a backup todo has an impossible date, a `weekOf` that is not a Monday, recurrence without a due date, or is done without a completion day
 - **THEN** the import is rejected as invalid
