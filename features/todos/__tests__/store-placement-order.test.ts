@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { moveTodoAction, reopenTodoAction, reorderTodosAction } from "@/features/todos/actions";
+import { deleteTodoAction, moveTodoAction, reopenTodoAction, reorderTodosAction } from "@/features/todos/actions";
 import { useTodosSlice } from "@/features/todos/store";
 import { testTodo } from "@/lib/test/fixtures";
 
@@ -62,5 +62,33 @@ describe("todos store: placements and later ticks keep the user's order", () => 
       vi.mocked(reopenTodoAction).mock.invocationCallOrder[0],
     );
     expect(result.current.todos.find((todo) => todo.id === "c")?.status).toBe("todo");
+  });
+
+  it("puts a card back at its saved place when its drag and its delete both fail", async () => {
+    // Given: a, b, c saved at 0, 1, 2; the reorder and the delete will both fail
+    const todos = ["a", "b", "c"].map((id, position) => testTodo({ id, position }));
+    const { result } = renderHook(() => useTodosSlice({ todos }, vi.fn()));
+    let failReorder!: (error: Error) => void;
+    vi.mocked(reorderTodosAction).mockReturnValueOnce(new Promise((_, reject) => (failReorder = reject)));
+    vi.mocked(deleteTodoAction).mockRejectedValue(new Error("offline"));
+
+    // When: c is dragged above a, then deleted while the new order is still saving
+    let placed!: Promise<boolean>;
+    let deleted!: Promise<boolean>;
+    await act(async () => {
+      placed = result.current.placeTodo("c", null, ["c", "a", "b"]);
+    });
+    await act(async () => {
+      deleted = result.current.deleteTodo("c");
+    });
+    await act(async () => {
+      failReorder(new Error("offline"));
+      await Promise.all([placed, deleted]);
+    });
+
+    // Then: c is back at its saved position and the list reads a, b, c
+    expect(result.current.todos.find((todo) => todo.id === "c")?.position).toBe(2);
+    const order = [...result.current.todos].sort((left, right) => left.position - right.position).map((todo) => todo.id);
+    expect(order).toEqual(["a", "b", "c"]);
   });
 });

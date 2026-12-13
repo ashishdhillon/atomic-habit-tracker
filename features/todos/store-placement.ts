@@ -44,14 +44,15 @@ export function useTodoPlacement(options: {
   moveTodo: (id: string, move: TodoMove, held?: boolean) => Promise<boolean>;
   holdTodo: (id: string) => { ready: Promise<unknown>; release: () => void };
   showToast: ShowToast;
+  /** The last saved positions (shared with store-changes, so a failed delete knows a card's saved place). */
+  savedPositions: MutableRefObject<Map<string, number>>;
 }) {
-  const { todosRef, setTodos, moveTodo, holdTodo, showToast } = options;
+  const { todosRef, setTodos, moveTodo, holdTodo, showToast, savedPositions: confirmed } = options;
   // The tail of the placement queue, and the cards each waiting or running placement covers, oldest first.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef<Array<ReadonlySet<string>>>([]);
   // Positions shown on screen but not saved yet (latest drop wins), and the last saved ones.
   const intended = useRef(new Map<string, number>());
-  const confirmed = useRef(new Map<string, number>());
 
   /** Put the not-yet-saved positions back on screen (a saved copy of a card may carry older numbers). */
   const showIntended = useCallback(
@@ -127,7 +128,7 @@ export function useTodoPlacement(options: {
         return Boolean(move);
       }
     },
-    [currentOrder, moveTodo, setTodos, showIntended, showToast],
+    [confirmed, currentOrder, moveTodo, setTodos, showIntended, showToast],
   );
 
   return useCallback(
@@ -174,6 +175,6 @@ export function useTodoPlacement(options: {
       queue.current = result.catch(() => undefined);
       return result;
     },
-    [holdTodo, moveTodo, save, setTodos, todosRef],
+    [confirmed, holdTodo, moveTodo, save, setTodos, todosRef],
   );
 }

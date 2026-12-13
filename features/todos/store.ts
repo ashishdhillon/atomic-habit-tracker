@@ -133,7 +133,15 @@ export function useTodosSlice(
    * (including a recurring successor added or removed). Shared by update,
    * move, complete and reopen; changes to one todo are queued (see store-changes).
    */
-  const { change: changeTodo, remove: removeTodo, hold: holdTodo } = useTodoChanges({ todosRef, setTodos, showToast, refused });
+  // Last server-saved positions while a drag is saving; shared so a failed delete restores the saved place.
+  const savedPositions = useRef(new Map<string, number>());
+  const { change: changeTodo, remove: removeTodo, hold: holdTodo } = useTodoChanges({
+    todosRef,
+    setTodos,
+    showToast,
+    refused,
+    savedPositions,
+  });
   /** Add a todo instantly under a temporary id, then swap in the saved one. */
   const createTodo = useCallback(
     async (draft: TodoDraft) => {
@@ -200,7 +208,7 @@ export function useTodosSlice(
     [blockedByCap, changeTodo],
   );
 
-  const placeTodo = useTodoPlacement({ todosRef, setTodos, moveTodo, holdTodo, showToast });
+  const placeTodo = useTodoPlacement({ todosRef, setTodos, moveTodo, holdTodo, showToast, savedPositions });
 
   const completeTodo = useCallback(
     (id: string) => {

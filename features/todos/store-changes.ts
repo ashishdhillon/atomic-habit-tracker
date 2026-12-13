@@ -52,8 +52,10 @@ export function useTodoChanges(options: {
   setTodos: (update: (current: Todo[]) => Todo[]) => void;
   showToast: ShowToast;
   refused: (toastTitle: string, event: string) => (result: { ok: boolean }) => void;
+  /** Server-saved positions of cards whose on-screen order is not saved yet (shared with store-placement). */
+  savedPositions: MutableRefObject<Map<string, number>>;
 }) {
-  const { todosRef, setTodos, showToast, refused } = options;
+  const { todosRef, setTodos, showToast, refused, savedPositions } = options;
   // Per todo id: the tail of its server-call queue, the last confirmed version and the changes still waiting.
   const queues = useRef(new Map<string, Promise<unknown>>());
   const confirmed = useRef(new Map<string, Todo>());
@@ -77,6 +79,15 @@ export function useTodoChanges(options: {
       confirmed.current.delete(id);
     }
   }, []);
+
+  /** The server's copy of an on-screen row: a drag that is still saving does not count yet. */
+  const asSaved = useCallback(
+    (todo: Todo): Todo => {
+      const position = savedPositions.current.get(todo.id);
+      return position === undefined || position === todo.position ? todo : { ...todo, position };
+    },
+    [savedPositions],
+  );
 
   /** Run `action` after any earlier server call for the same todo has finished. */
   const enqueue = useCallback(<R,>(id: string, action: () => Promise<R>): Promise<R> => {
@@ -125,8 +136,8 @@ export function useTodoChanges(options: {
         showToast(log.toast, todoRefusalMessage("not_found"));
         return false;
       }
-      // With nothing in flight, what is on screen is what the server has.
-      if (!pending.current.has(id)) confirmed.current.set(id, current);
+      // With nothing in flight, what is on screen is what the server has (apart from an unsaved drag).
+      if (!pending.current.has(id)) confirmed.current.set(id, asSaved(current));
       const item: PendingChange = { change, fields };
       // A held write was asked for before every change still waiting now, so it goes first.
       const later = held ? (pending.current.get(id) ?? []) : [];
@@ -163,7 +174,7 @@ export function useTodoChanges(options: {
       });
       return result?.ok === true;
     },
-    [enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
+    [asSaved, enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
   );
 
   /** Remove a todo instantly; put it back in the same place if the server refuses. */
@@ -172,7 +183,7 @@ export function useTodoChanges(options: {
       const index = todosRef.current.findIndex((todo) => todo.id === id);
       if (index === -1) return false;
       const current = todosRef.current[index];
-      if (!pending.current.has(id)) confirmed.current.set(id, current);
+      if (!pending.current.has(id)) confirmed.current.set(id, asSaved(current));
       // Fields that earlier, still-unconfirmed changes may have altered in `current`.
       const unconfirmed = (pending.current.get(id) ?? []).flatMap((entry) => entry.fields);
       // Kept in the waiting list so earlier changes still record what the server confirmed.
@@ -184,9 +195,10 @@ export function useTodoChanges(options: {
           setTodos((list) => list.filter((todo) => todo.id !== id));
           clientLogger.info(log.info, { event: log.event, todoId: id });
           return () => {
-            const base = confirmed.current.get(id) ?? current;
+            // The hidden row missed any drag undo, so its place comes from the latest saved positions.
+            const base = asSaved(confirmed.current.get(id) ?? current);
             forget(id, item);
-            setTodos((list) => reinsertTodo(list, withPending(id, current, base, unconfirmed), index));
+            setTodos((list) => reinsertTodo(list, withPending(id, current, base, [...unconfirmed, "position"]), index));
           };
         },
         action: () => enqueue(id, action),
@@ -198,7 +210,7 @@ export function useTodoChanges(options: {
       });
       return result?.ok === true;
     },
-    [enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
+    [asSaved, enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
   );
 
   return useMemo(() => ({ change, remove, hold }), [change, remove, hold]);
