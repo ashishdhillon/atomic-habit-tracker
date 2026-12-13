@@ -65,3 +65,16 @@ export function mondayOf(dayKey: string): string {
 export function isMonday(dayKey: string): boolean {
   return isValidDayKey(dayKey) && weekdayOf(dayKey) === 1;
 }
+
+/**
+ * The browser sends its own "today" when a todo is completed, because the
+ * user's day can differ from the server's (time zones). Trust it only when it
+ * is a real date within one day of the server's UTC today — every time zone
+ * on Earth falls in that range. Anything else returns null so the caller falls
+ * back to the server's own day.
+ */
+export function trustedClientDay(clientKey: unknown, serverUtcToday: string): string | null {
+  if (typeof clientKey !== "string" || !isValidDayKey(clientKey)) return null;
+  const gapDays = Math.abs(toUtc(clientKey) - toUtc(serverUtcToday)) / MS_PER_DAY;
+  return gapDays <= 1 ? clientKey : null;
+}

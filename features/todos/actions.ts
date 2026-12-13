@@ -27,6 +27,7 @@ import {
   type TodoMoveInput,
   type TodoUpdateInput,
 } from "./contracts";
+import { trustedClientDay } from "./model/day-keys";
 import {
   completeTodo,
   createTodo,
@@ -45,6 +46,15 @@ import {
 const log = logger.child({ module: "actions.todos" });
 
 const TODOS_PATH = "/todos";
+
+/**
+ * The day a completion is recorded on: the browser's own "today" when it is
+ * believable (within a day of the server's UTC date), else the server's day.
+ */
+function completionDay(clientDateKey: unknown): string {
+  const serverUtcToday = new Date().toISOString().slice(0, 10);
+  return trustedClientDay(clientDateKey, serverUtcToday) ?? todayKey();
+}
 
 /** Refresh cached pages only when something was actually written. */
 function revalidateOnSuccess(result: { ok: boolean }) {
@@ -70,22 +80,24 @@ export async function updateTodoAction(todoId: string, patch: TodoUpdateInput): 
   return result;
 }
 
-export async function moveTodoAction(todoId: string, input: TodoMoveInput): Promise<MoveTodoResult> {
+/** `dateKey` is the browser's today (YYYY-MM-DD), used if a move completes the todo. */
+export async function moveTodoAction(todoId: string, input: TodoMoveInput, dateKey?: string): Promise<MoveTodoResult> {
   const userId = await requireUserId();
   const id = todoIdSchema.parse(todoId);
   const data = todoMoveSchema.parse(input);
   log.info("Moving todo", { event: "todo.moved", userId: redactUserId(userId), todoId: id, status: data.status });
-  // A move into Done records today as the completion day.
-  const result = await moveTodo(userId, id, data, todayKey());
+  // A move into Done records today (the user's day) as the completion day.
+  const result = await moveTodo(userId, id, data, completionDay(dateKey));
   revalidateOnSuccess(result);
   return result;
 }
 
-export async function completeTodoAction(todoId: string): Promise<CompleteTodoResult> {
+/** `dateKey` is the browser's today (YYYY-MM-DD), so the todo is done on the user's day. */
+export async function completeTodoAction(todoId: string, dateKey?: string): Promise<CompleteTodoResult> {
   const userId = await requireUserId();
   const id = todoIdSchema.parse(todoId);
   log.info("Completing todo", { event: "todo.completed", userId: redactUserId(userId), todoId: id });
-  const result = await completeTodo(userId, id, todayKey());
+  const result = await completeTodo(userId, id, completionDay(dateKey));
   revalidateOnSuccess(result);
   return result;
 }

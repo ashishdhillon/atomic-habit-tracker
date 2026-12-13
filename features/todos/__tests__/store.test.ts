@@ -9,6 +9,7 @@ import {
   reopenTodoAction,
   updateTodoAction,
 } from "@/features/todos/actions";
+import { todayKey } from "@/lib/helpers";
 import { useStore } from "@/lib/store";
 import { makeLocalStorageMock } from "@/lib/store/__tests__/store-test-helpers";
 import { testStoreSnapshot, testTodo } from "@/lib/test/fixtures";
@@ -297,7 +298,8 @@ describe("todos store slice", () => {
 
       // Then: the week is stored
       expect(result.current.todos[0].weekOf).toBe("2030-01-07");
-      expect(moveTodoAction).toHaveBeenCalledWith("todo_a", { dueDate: null, weekOf: "2030-01-07" });
+      // And: the browser's own today travels with the move, for a possible completion day
+      expect(moveTodoAction).toHaveBeenCalledWith("todo_a", { dueDate: null, weekOf: "2030-01-07" }, todayKey());
     });
   });
 
@@ -320,6 +322,8 @@ describe("todos store slice", () => {
 
       // Then: it is done and the next occurrence appears
       expect(result.current.todos.find((todo) => todo.id === "todo_a")?.status).toBe("done");
+      // And: the server is told the browser's own day, so it records the same completion day
+      expect(completeTodoAction).toHaveBeenCalledWith("todo_a", todayKey());
       expect(result.current.todos.find((todo) => todo.id === "todo_next")).toEqual(next);
     });
 

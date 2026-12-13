@@ -1,6 +1,7 @@
 import { ZodError } from "zod";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { todayKey } from "@/lib/helpers";
 import { testTodo } from "@/lib/test/fixtures";
 
 // ---------------------------------------------------------------------------
@@ -179,6 +180,50 @@ describe("todo server actions", () => {
       await reopenTodoAction("todo_1");
       // Then: "todo" is used
       expect(mocks.reopenTodo).toHaveBeenCalledWith("user_1", "todo_1", "todo");
+    });
+  });
+
+  describe("the completion day sent by the browser", () => {
+    beforeEach(() => {
+      // The server clock reads 2030-01-09 23:30 UTC.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2030-01-09T23:30:00.000Z"));
+      mocks.completeTodo.mockResolvedValue({ ok: true, todo: testTodo({ status: "done" }), next: null });
+      mocks.moveTodo.mockResolvedValue({ ok: true, todo: testTodo({ status: "done" }), next: null, removedNextId: null });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("records the user's own day when they are already in tomorrow", async () => {
+      // Given: a user in Sydney, where it is already 10 January
+      const { completeTodoAction } = await import("@/features/todos/actions");
+      // When: they tick a todo, sending their day
+      await completeTodoAction("todo_1", "2030-01-10");
+      // Then: the todo is done on their day, not the server's
+      expect(mocks.completeTodo).toHaveBeenCalledWith("user_1", "todo_1", "2030-01-10");
+    });
+
+    it("uses the browser's day when a card is dragged into Done", async () => {
+      // Given / When: a card is dropped on Done from a browser one day behind UTC
+      const { moveTodoAction } = await import("@/features/todos/actions");
+      await moveTodoAction("todo_1", { status: "done" }, "2030-01-08");
+      // Then: the browser's day is used
+      expect(mocks.moveTodo).toHaveBeenCalledWith("user_1", "todo_1", { status: "done" }, "2030-01-08");
+    });
+
+    it("falls back to the server's day when the browser's day is too far off", async () => {
+      // Given / When: a browser claims a day three days ahead
+      const { completeTodoAction } = await import("@/features/todos/actions");
+      await completeTodoAction("todo_1", "2030-01-12");
+      // Then: it is ignored
+      expect(mocks.completeTodo).toHaveBeenCalledWith("user_1", "todo_1", todayKey());
+    });
+
+    it("falls back to the server's day when the browser's day is not a real date", async () => {
+      // Given / When: an impossible date is sent
+      const { moveTodoAction } = await import("@/features/todos/actions");
+      await moveTodoAction("todo_1", { status: "done" }, "2030-02-30");
+      // Then: it is ignored
+      expect(mocks.moveTodo).toHaveBeenCalledWith("user_1", "todo_1", { status: "done" }, todayKey());
     });
   });
 });

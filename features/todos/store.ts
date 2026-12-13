@@ -180,7 +180,7 @@ export function useTodosSlice(snapshot: Pick<StoreSnapshot, "todos">, showToast:
       const reopens = Boolean(existing && !isOpenStatus(existing.status) && move.status && isOpenStatus(move.status));
       if (reopens && blockedByCap({ open: true, recurring: existing?.recurrence != null }, toast)) return false;
       const today = todayKey();
-      return changeTodo(id, (todo) => applyTodoMove(todo, move, today), () => moveTodoAction(id, move), {
+      return changeTodo(id, (todo) => applyTodoMove(todo, move, today), () => moveTodoAction(id, move, today), {
         info: "Moving todo",
         event: "store.todo.move",
         toast,
@@ -193,7 +193,7 @@ export function useTodosSlice(snapshot: Pick<StoreSnapshot, "todos">, showToast:
   const completeTodo = useCallback(
     (id: string) => {
       const today = todayKey();
-      return changeTodo(id, (todo) => applyTodoMove(todo, { status: "done" }, today), () => completeTodoAction(id), {
+      return changeTodo(id, (todo) => applyTodoMove(todo, { status: "done" }, today), () => completeTodoAction(id, today), {
         info: "Completing todo",
         event: "store.todo.complete",
         toast: "Couldn't complete todo",
