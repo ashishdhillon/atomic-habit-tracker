@@ -57,8 +57,8 @@
   - the `atomic-habit-architecture` and `atomic-habit-project-walkthrough` skills.
 
   Verify with `npm run agents:validate`.
-- [ ] 6.2 Add an e2e journey in `e2e/`: create a todo, link a habit, move it on the Board, complete it, and see food plus "todos done". Verify it passes in the PR preview Playwright job.
-- [ ] 6.3 Run the full gate: `npm exec vitest run`, `npm run typecheck`, `npm run lint:app`, `npm run build && npm run bundle:check`. Verify every command passes.
+- [x] 6.2 Add an e2e journey in `e2e/`: create a todo, link a habit, move it on the Board, complete it, and see food plus "todos done". Verify it passes in the PR preview Playwright job.
+- [x] 6.3 Run the full gate: `npm exec vitest run`, `npm run typecheck`, `npm run lint:app`, `npm run build && npm run bundle:check`. Verify every command passes.
 
 ## Workflow follow-up
 
