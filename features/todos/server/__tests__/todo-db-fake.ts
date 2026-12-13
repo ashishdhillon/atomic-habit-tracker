@@ -1,0 +1,149 @@
+import { vi } from "vitest";
+
+/**
+ * A tiny in-memory stand-in for the Prisma client, covering just the calls the
+ * todo repositories make. Each method is a `vi.fn` so tests can also assert on
+ * call shapes. Rows live in plain arrays, so tests can check the outcome
+ * (what is stored afterwards) rather than only which calls were made.
+ */
+
+export const USER = "user_1";
+export const OTHER_USER = "user_2";
+
+export interface FakeTodoRow {
+  id: string;
+  userId: string;
+  title: string;
+  notes: string;
+  status: string;
+  favorite: boolean;
+  dueDate: string | null;
+  weekOf: string | null;
+  estimateMinutes: number | null;
+  recurrence: unknown;
+  completedOn: string | null;
+  generatedFromId: string | null;
+  identities: string[];
+  position: number;
+  createdAt: Date;
+  updatedAt: Date;
+  habits: { habitId: string }[];
+}
+
+export interface FakeHabitRow {
+  id: string;
+  userId: string;
+  archivedAt: Date | null;
+}
+
+type Where = Record<string, unknown>;
+
+/** Build a stored todo row with sensible defaults. */
+export function todoRow(patch: Partial<FakeTodoRow> = {}): FakeTodoRow {
+  return {
+    id: "todo_1",
+    userId: USER,
+    title: "Lay out running kit",
+    notes: "",
+    status: "todo",
+    favorite: false,
+    dueDate: null,
+    weekOf: null,
+    estimateMinutes: null,
+    recurrence: null,
+    completedOn: null,
+    generatedFromId: null,
+    identities: [],
+    position: 0,
+    createdAt: new Date("2030-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2030-01-01T00:00:00.000Z"),
+    habits: [],
+    ...patch,
+  };
+}
+
+/** `count` open todos for the user, the first `recurring` of them recurring. */
+export function openRows(count: number, recurring = 0): FakeTodoRow[] {
+  return Array.from({ length: count }, (_, index) =>
+    todoRow({
+      id: `open_${index}`,
+      position: index,
+      dueDate: index < recurring ? "2030-01-09" : null,
+      recurrence: index < recurring ? { kind: "daily" } : null,
+    }),
+  );
+}
+
+/** Does a row match the simple where-filters the repositories use? */
+function matches(row: FakeTodoRow, where: Where): boolean {
+  return Object.entries(where).every(([key, condition]) => {
+    if (key === "OR") return (condition as Where[]).some((part) => matches(row, part));
+    const value = row[key as keyof FakeTodoRow];
+    if (condition && typeof condition === "object" && !(condition instanceof Date)) {
+      const ops = condition as { not?: unknown; gte?: string };
+      if ("not" in ops) return value !== ops.not;
+      if ("gte" in ops) return value !== null && String(value) >= String(ops.gte);
+    }
+    return value === condition;
+  });
+}
+
+/** Turn Prisma's `Prisma.DbNull` marker (an object) back into a plain null. */
+function plainRecurrence(value: unknown): unknown {
+  if (value && typeof value === "object" && "kind" in value) return value;
+  return null;
+}
+
+export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRow[] } = {}) {
+  const todos: FakeTodoRow[] = (seed.todos ?? []).map((row) => ({ ...row, habits: [...row.habits] }));
+  const habits: FakeHabitRow[] = [...(seed.habits ?? [])];
+  let nextId = 1;
+
+  const db = {
+    todos,
+    todo: {
+      findFirst: vi.fn(async ({ where }: { where: Where }) => todos.find((row) => matches(row, where)) ?? null),
+      findMany: vi.fn(async ({ where }: { where: Where }) => todos.filter((row) => matches(row, where))),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        const { habits: links, recurrence, ...rest } = data as {
+          habits?: { create: { habitId: string }[] };
+          recurrence: unknown;
+        } & Partial<FakeTodoRow>;
+        const row = todoRow({
+          ...rest,
+          id: `created_${nextId++}`,
+          recurrence: plainRecurrence(recurrence),
+          habits: links?.create ?? [],
+        });
+        todos.push(row);
+        return row;
+      }),
+      update: vi.fn(async ({ where, data }: { where: Where; data: Record<string, unknown> }) => {
+        const row = todos.find((candidate) => matches(candidate, where));
+        if (!row) throw new Error("Record to update not found.");
+        const { habits: links, ...rest } = data as { habits?: { create: { habitId: string }[] } };
+        Object.assign(row, rest);
+        if ("recurrence" in rest) row.recurrence = plainRecurrence(rest.recurrence);
+        if (links) row.habits = links.create;
+        return row;
+      }),
+      deleteMany: vi.fn(async ({ where }: { where: Where }) => {
+        const doomed = todos.filter((row) => matches(row, where));
+        doomed.forEach((row) => todos.splice(todos.indexOf(row), 1));
+        return { count: doomed.length };
+      }),
+    },
+    habit: {
+      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] }; userId: string; archivedAt: null } }) =>
+        habits.filter((habit) => where.id.in.includes(habit.id) && habit.userId === where.userId && habit.archivedAt === null),
+      ),
+    },
+    $transaction: vi.fn(async <T>(fn: (tx: unknown) => Promise<T>) => fn(db)),
+  };
+  return db;
+}
+
+export type FakeDb = ReturnType<typeof createFakeDb>;
+
+/** Find a stored row by id (for asserting what was persisted). */
+export const rowById = (db: FakeDb, id: string) => db.todos.find((row) => row.id === id);
