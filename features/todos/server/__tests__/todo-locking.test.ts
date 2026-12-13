@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { moveTodo, reopenTodo } from "../todo-lifecycle.repository";
+import { completeTodo, moveTodo, reopenTodo } from "../todo-lifecycle.repository";
 import { createTodo, updateTodo } from "../todos.repository";
 import { USER, createFakeDb, openRows, todoRow, type FakeDb } from "./todo-db-fake";
 
@@ -63,6 +63,21 @@ describe("todo cap locking", () => {
     // Then: the lock came before the open count
     expect(lockCall(db).userId).toBe(USER);
     expect(lockedBeforeCount(db)).toBe(true);
+  });
+
+  it("locks the user's todos before reading the todo when completing it", async () => {
+    // Given: an open recurring todo
+    const db = createFakeDb({ todos: [todoRow({ id: "t", dueDate: "2030-01-09", recurrence: { kind: "daily" } })] });
+
+    // When: it is ticked off
+    await completeTodo(USER, "t", "2030-01-09", db as never);
+
+    // Then: the lock came before the todo was read, so a simultaneous move waits
+    const lockAt = db.$executeRaw.mock.invocationCallOrder[0];
+    const readAt = db.todo.findFirst.mock.invocationCallOrder[0];
+    expect(lockCall(db).userId).toBe(USER);
+    expect(lockAt).toBeDefined();
+    expect(lockAt).toBeLessThan(readAt);
   });
 
   it("locks before counting when a Board move takes a todo out of Done", async () => {

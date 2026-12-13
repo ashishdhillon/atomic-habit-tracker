@@ -138,6 +138,11 @@ export async function completeTodo(userId: string, todoId: string, dateKey: stri
   assertDayKey(dateKey);
 
   return db.$transaction(async (tx): Promise<CompleteTodoResult> => {
+    // Same per-user lock as moves and reopens: otherwise a tick and a Board
+    // drag of the same todo arriving together could both read it as open
+    // (or reopen it while it is being completed) and leave the series with
+    // two open occurrences.
+    await lockUserTodos(tx, userId);
     const existing = await findOwnedTodo(tx, userId, todoId);
     if (!existing) return { ok: false, reason: "not_found" };
     return completeInTx(tx, userId, existing, dateKey);
