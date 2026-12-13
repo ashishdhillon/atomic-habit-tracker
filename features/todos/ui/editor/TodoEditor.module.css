@@ -1,0 +1,106 @@
+/* TodoEditor — the create/edit todo dialog and its field groups. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--text);
+}
+
+/* Due date, week and estimate sit side by side when there is room. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.chipGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--text);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-subtle);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A chip is a label wrapping a native checkbox (same look as IdentityPicker). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+.chip:hover {
+  border-color: var(--text-subtle);
+}
+.chip:has(.chipInput:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.chip:has(.chipInput:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.chipInput {
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.error,
+.cap {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--danger);
+}
+
+.cap {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

@@ -9,10 +9,10 @@
 import { z } from "zod";
 
 import { isMonday, isValidDayKey } from "./model/day-keys";
+import { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX } from "./model/todo-limits";
 
-export const TITLE_MAX = 120;
-export const NOTES_MAX = 2000;
-export const ESTIMATE_MAX_MINUTES = 1440;
+// The limits live in the (Zod-free) model so client forms can show them too.
+export { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX };
 
 /** Remove repeated entries while keeping the first-seen order. */
 const dedupe = <T,>(items: T[]) => Array.from(new Set(items));
@@ -40,7 +40,7 @@ const estimateSchema = z
   .number()
   .int("Use whole minutes.")
   .min(1, "An estimate is at least 1 minute.")
-  .max(ESTIMATE_MAX_MINUTES, "An estimate is at most 1440 minutes (one day).");
+  .max(ESTIMATE_MAX_MINUTES, `An estimate is at most ${ESTIMATE_MAX_MINUTES} minutes (one day).`);
 
 export const todoRecurrenceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("daily") }),
