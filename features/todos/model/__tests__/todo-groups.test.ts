@@ -143,6 +143,18 @@ describe("todo Board view columns", () => {
     expect(ids(groupForBoard(todos).todo)).toEqual(["earlier", "later"]);
   });
 
+  it("orders Done by newest completion, then most recently changed, ignoring manual positions", () => {
+    // Given: done cards whose stored positions disagree with when they were finished
+    const todos = [
+      testTodo({ id: "old", status: "done", position: 0, completedOn: "2030-01-02" }),
+      testTodo({ id: "new-early", status: "done", position: 1, completedOn: "2030-01-09", updatedAt: "2030-01-09T08:00:00.000Z" }),
+      testTodo({ id: "new-late", status: "done", position: 2, completedOn: "2030-01-09", updatedAt: "2030-01-09T20:00:00.000Z" }),
+    ];
+
+    // When / Then: the latest finished comes first
+    expect(ids(groupForBoard(todos).done)).toEqual(["new-late", "new-early", "old"]);
+  });
+
   it("returns three empty columns for an empty list", () => {
     // Given / When / Then: no todos, three empty columns
     expect(groupForBoard([])).toEqual({ todo: [], doing: [], done: [] });

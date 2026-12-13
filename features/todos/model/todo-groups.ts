@@ -45,9 +45,16 @@ function byDueDate(a: Todo, b: Todo): number {
   return (a.dueDate ?? "").localeCompare(b.dueDate ?? "") || byPosition(a, b);
 }
 
-/** Newest completion first, so the Done section shows what was just finished. */
+/**
+ * Newest completion first, so Done shows what was just finished; on the same
+ * day the most recently changed comes first. Done has no manual order.
+ */
 function byCompletedDesc(a: Todo, b: Todo): number {
-  return (b.completedOn ?? "").localeCompare(a.completedOn ?? "") || byPosition(a, b);
+  return (
+    (b.completedOn ?? "").localeCompare(a.completedOn ?? "") ||
+    b.updatedAt.localeCompare(a.updatedAt) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 /** An open todo whose due date is before today. Done todos are never overdue. */
@@ -81,13 +88,13 @@ export function groupForList(todos: readonly Todo[], today: string): TodoListSec
   return sections;
 }
 
-/** Board view: one column per status, each ordered by position. */
+/** Board view: one column per status. To do and Doing follow the manual order; Done is newest completion first. */
 export function groupForBoard(todos: readonly Todo[]): TodoBoardColumns {
   const columns: TodoBoardColumns = { todo: [], doing: [], done: [] };
   for (const todo of todos) columns[todo.status].push(todo);
   columns.todo.sort(byPosition);
   columns.doing.sort(byPosition);
-  columns.done.sort(byPosition);
+  columns.done.sort(byCompletedDesc);
   return columns;
 }
 

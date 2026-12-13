@@ -89,4 +89,48 @@ describe("todos store: placing a card", () => {
     ]);
     expect(reorderTodosAction).not.toHaveBeenCalled();
   });
+  it("only completes a card dropped into Done, without renumbering the Done history", async () => {
+    // Given: an open card and two done cards
+    const a = testTodo({ id: "a" });
+    const done = [testTodo({ id: "x", status: "done", completedOn: "2030-01-01" }), testTodo({ id: "y", status: "done", completedOn: "2030-01-02" })];
+    const { result } = renderSlice([a, ...done]);
+    vi.mocked(moveTodoAction).mockResolvedValue({ ok: true, todo: { ...a, status: "done", completedOn: "2030-01-09" }, next: null, removedNextId: null });
+
+    // When: a is dropped at the top of Done
+    let placed: boolean | undefined;
+    await act(async () => {
+      placed = await result.current.placeTodo("a", { status: "done" }, ["a", "x", "y"]);
+    });
+
+    // Then: it is completed with no position and no order is saved
+    expect(placed).toBe(true);
+    expect(moveTodoAction).toHaveBeenCalledWith("a", { status: "done" }, expect.any(String));
+    expect(reorderTodosAction).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when a card is dragged around inside Done", async () => {
+    // Given: two done cards
+    const todos = [testTodo({ id: "x", status: "done", position: 0 }), testTodo({ id: "y", status: "done", position: 1 })];
+    const { result } = renderSlice(todos);
+
+    // When: y is dropped above x
+    await act(() => result.current.placeTodo("y", null, ["y", "x"]));
+
+    // Then: nothing is saved and the cards keep their positions
+    expect(moveTodoAction).not.toHaveBeenCalled();
+    expect(reorderTodosAction).not.toHaveBeenCalled();
+    expect(result.current.todos).toEqual(todos);
+  });
+
+  it("leaves done cards out of a Week day's new order", async () => {
+    // Given: a day column holding an open card and a done card
+    const todos = [testTodo({ id: "a", position: 0 }), testTodo({ id: "x", status: "done", position: 1 }), testTodo({ id: "b", position: 2 })];
+    const { result } = renderSlice(todos);
+
+    // When: b is dropped at the top of that day
+    await act(() => result.current.placeTodo("b", null, ["b", "a", "x"]));
+
+    // Then: only the open cards are renumbered
+    expect(reorderTodosAction).toHaveBeenCalledWith(["b", "a"]);
+  });
 });

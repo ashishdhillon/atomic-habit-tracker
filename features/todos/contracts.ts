@@ -126,6 +126,8 @@ export const todoMoveSchema = z.object({
 /**
  * A column's todo ids in their new display order (at most 60, the most a
  * column can hold). Repeated ids are dropped, keeping the first.
+ * Only open todos are ever sent (at most 50 by the open cap); Done has no
+ * manual order, so its unbounded history never reaches this limit.
  */
 export const todoReorderSchema = z.array(todoIdSchema).max(60).transform(dedupe);
 

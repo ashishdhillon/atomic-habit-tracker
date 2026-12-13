@@ -6,6 +6,11 @@
  * never share a position. The screen updates first; then the status/date
  * change (if the card changed column) is saved, followed by the new order.
  * If saving fails, the cards go back to where they were.
+ *
+ * Only open (To do / Doing) cards have a manual order. Done cards are always
+ * shown newest completion first, so they are left out of the renumbering:
+ * dropping a card into Done just completes it, and dragging within Done
+ * changes nothing. This also keeps every reorder within the open-todo cap.
  */
 
 import { useCallback, type MutableRefObject } from "react";
@@ -15,6 +20,7 @@ import type { ShowToast } from "@/lib/store/optimistic";
 import type { Todo, TodoMove } from "@/lib/types";
 
 import { reorderTodosAction } from "./actions";
+import { isOpenStatus } from "./model/todo-caps";
 import { applyTodoOrder } from "./model/todo-positions";
 
 export function useTodoPlacement(options: {
@@ -26,7 +32,19 @@ export function useTodoPlacement(options: {
   const { todosRef, setTodos, moveTodo, showToast } = options;
 
   return useCallback(
-    async (id: string, move: TodoMove | null, orderedIds: string[]) => {
+    async (id: string, move: TodoMove | null, columnIds: string[]) => {
+      // The status each card will have after this move; done cards are not ranked.
+      const statusOf = (todoId: string) =>
+        todoId === id && move?.status ? move.status : todosRef.current.find((todo) => todo.id === todoId)?.status;
+      const orderedIds = columnIds.filter((todoId) => {
+        const status = statusOf(todoId);
+        return status !== undefined && isOpenStatus(status);
+      });
+      if (!orderedIds.includes(id)) {
+        // Into Done: just complete it (no position). Within Done: nothing to save.
+        return move ? moveTodo(id, move) : true;
+      }
+
       // Remember the old numbers so a failed save can put the cards back.
       const before = new Map(
         todosRef.current.filter((todo) => orderedIds.includes(todo.id)).map((todo) => [todo.id, todo.position]),

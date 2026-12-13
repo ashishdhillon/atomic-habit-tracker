@@ -19,6 +19,7 @@ interface TodoBoardProps {
 /**
  * TodoBoard — the Board tab: To do, Doing and Done columns. Dragging a card
  * (or using "Move to...") changes its status; moving into Done completes it.
+ * Done is always newest completion first, so it cannot be reordered by hand.
  * Loaded on demand by TodosView so the drag-and-drop code is only downloaded
  * when this tab is opened.
  */
