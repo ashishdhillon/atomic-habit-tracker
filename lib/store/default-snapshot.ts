@@ -32,7 +32,7 @@ export const defaultSnapshot: StoreSnapshot = {
     timezone: "UTC",
   },
   pets: [],
-  petFeedsUsedToday: 0,
+  petFeedsUsedByDay: {},
   todos: [],
   olderTodoIdentityCounts: {},
 };

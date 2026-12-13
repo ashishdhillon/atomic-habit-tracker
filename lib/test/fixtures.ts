@@ -10,6 +10,7 @@ import type {
   WeeklyReview,
   WeeklyReviewAnswers,
 } from "@/lib/types";
+import { todayKey } from "@/lib/helpers";
 import type { AuthUserRecord } from "@/lib/repositories/users";
 
 export function testSessionUser(patch: Partial<{ id: string; name: string | null; email: string | null; image: string | null }> = {}) {
@@ -159,7 +160,7 @@ export function testStoreSnapshot(patch: Partial<StoreSnapshot> = {}): StoreSnap
     formationVerdicts: [testFormationVerdict()],
     preferences: testPreferences(),
     pets: [],
-    petFeedsUsedToday: 0,
+    petFeedsUsedByDay: {},
     todos: [],
     ...patch,
   };
@@ -193,7 +194,7 @@ export function testStoreContext(patch: Partial<StoreState> = {}): StoreState {
     preferences: snapshot.preferences,
     setPreferences: async () => true,
     pets: snapshot.pets ?? [],
-    petFeedsUsedToday: snapshot.petFeedsUsedToday ?? 0,
+    petFeedsUsedToday: snapshot.petFeedsUsedByDay?.[todayKey()] ?? 0,
     adoptPet: async () => {},
     feedPet: async () => {},
     buryPet: async () => {},

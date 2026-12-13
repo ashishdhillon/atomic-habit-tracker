@@ -35,7 +35,7 @@ function snapshot(): StoreSnapshot {
     formationVerdicts: [],
     preferences: testPreferences(),
     pets: [],
-    petFeedsUsedToday: 0,
+    petFeedsUsedByDay: {},
   };
 }
 

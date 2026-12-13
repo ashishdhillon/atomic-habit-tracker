@@ -82,7 +82,7 @@ function makeSnapshot(): StoreSnapshot {
         diedAt: null,
       },
     ],
-    petFeedsUsedToday: 0,
+    petFeedsUsedByDay: {},
     todos: [
       testTodo({
         id: "t1",

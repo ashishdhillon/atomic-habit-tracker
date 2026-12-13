@@ -73,7 +73,7 @@ function makePet(now: number, overrides: Partial<Pet> = {}): Pet {
 }
 
 /** A snapshot with a single pet and the supplied feeds-used count. */
-function snapshotWith(pet: Pet, feedsUsed = 0): StoreSnapshot {
+function snapshotWith(pet: Pet, feedsByDay: Record<string, number> = {}): StoreSnapshot {
   return {
     habits: [],
     journal: [],
@@ -93,7 +93,7 @@ function snapshotWith(pet: Pet, feedsUsed = 0): StoreSnapshot {
       timezone: "UTC",
     },
     pets: [pet],
-    petFeedsUsedToday: feedsUsed,
+    petFeedsUsedByDay: feedsByDay,
   };
 }
 
@@ -146,6 +146,28 @@ describe("store pet callbacks", () => {
 
       // Then: the browser's today goes with the feed
       expect(feedPetAction).toHaveBeenCalledWith("pet_1", 1, todayKey());
+    });
+
+    it("starts from the feeds spent on the browser's own day, not another day the server loaded", () => {
+      // Given: the page loaded feeds for the browser's day and for the day after it
+      const today = todayKey();
+      const nextDay = todayKey(new Date(Date.now() + DAY_MS));
+      const pet = makePet(Date.now(), {});
+
+      // When: the store starts
+      const { result } = renderHook(() => useStore(snapshotWith(pet, { [today]: 2, [nextDay]: 5 })));
+
+      // Then: only the browser's day counts as spent
+      expect(result.current.petFeedsUsedToday).toBe(2);
+    });
+
+    it("counts nothing spent when the server loaded no feeds for the browser's day", () => {
+      // Given: feeds exist only for a different day
+      const pet = makePet(Date.now(), {});
+      // When
+      const { result } = renderHook(() => useStore(snapshotWith(pet, { "1999-01-01": 3 })));
+      // Then
+      expect(result.current.petFeedsUsedToday).toBe(0);
     });
   });
 

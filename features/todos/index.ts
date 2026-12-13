@@ -7,7 +7,7 @@
  * Zod schemas (`/contracts`) are deliberately NOT re-exported here.
  */
 
-export { addDays, isMonday, isValidDayKey, mondayOf, trustedClientDay, weekdayOf } from "./model/day-keys";
+export { addDays, isMonday, isValidDayKey, mondayOf, trustedClientDay, trustedClientDays, weekdayOf } from "./model/day-keys";
 export { isRecurring, nextDueDate } from "./model/recurrence";
 export {
   MAX_OPEN_RECURRING,

@@ -282,8 +282,11 @@ export interface StoreSnapshot {
   formationVerdicts: FormationVerdict[];
   preferences: UserPreferences;
   pets?: Pet[];
-  /** Total feeds spent across the whole ecosystem today (shared food pool). */
-  petFeedsUsedToday?: number;
+  /**
+   * Feeds spent across the whole ecosystem per day (shared food pool), for
+   * each day the user's "today" could be. The browser reads its own day.
+   */
+  petFeedsUsedByDay?: Record<string, number>;
   /** Open todos plus todos completed in the last 30 days. Optional so older backups still parse. */
   todos?: Todo[];
   /**

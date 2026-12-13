@@ -25,7 +25,9 @@ describe("store snapshot composition", () => {
       lessonProgress: { findMany: vi.fn(async () => [{ lessonId: 2 }]) },
       formationVerdict: { findMany: vi.fn(async () => []) },
       pet: { findMany: vi.fn(async () => []) },
-      petFeedLog: { aggregate: vi.fn(async () => ({ _sum: { amount: null } })) },
+      petFeedLog: {
+        groupBy: vi.fn(async () => [{ dateKey: "2030-01-01", _sum: { amount: 2 } }]),
+      },
       todo: {
         // An older done todo exists, so the page can offer "Load older".
         findFirst: vi.fn(async () => ({ id: "todo_old" })),
@@ -78,7 +80,16 @@ describe("store snapshot composition", () => {
       olderTodoIdentityCounts: { "a runner": 2, "a reader": 1 },
       todoHistoryStart: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       hasOlderDoneTodos: true,
+      // Feeds per day, for the browser to pick its own day.
+      petFeedsUsedByDay: { "2030-01-01": 2 },
     });
+    // One query covers the three days the browser's "today" could be.
+    expect(db.petFeedLog.groupBy).toHaveBeenCalledTimes(1);
+    expect(db.petFeedLog.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user_1", dateKey: { in: [expect.any(String), expect.any(String), expect.any(String)] } },
+      }),
+    );
     // Todos are loaded for this user only: open ones plus recently completed ones.
     expect(db.todo.findMany).toHaveBeenCalledWith(
       expect.objectContaining({

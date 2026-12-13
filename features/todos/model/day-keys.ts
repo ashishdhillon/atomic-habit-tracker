@@ -78,3 +78,8 @@ export function trustedClientDay(clientKey: unknown, serverUtcToday: string): st
   const gapDays = Math.abs(toUtc(clientKey) - toUtc(serverUtcToday)) / MS_PER_DAY;
   return gapDays <= 1 ? clientKey : null;
 }
+
+/** Every day `trustedClientDay` can accept: the server's UTC yesterday, today and tomorrow. */
+export function trustedClientDays(serverUtcToday: string): string[] {
+  return [addDays(serverUtcToday, -1), serverUtcToday, addDays(serverUtcToday, 1)];
+}

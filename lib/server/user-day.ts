@@ -7,10 +7,20 @@
  * earns is counted on the same day the pet is fed.
  */
 
-import { trustedClientDay } from "@/features/todos";
+import { trustedClientDay, trustedClientDays } from "@/features/todos";
 import { todayKey } from "@/lib/helpers";
 
+const serverUtcToday = () => new Date().toISOString().slice(0, 10);
+
 export function userDayKey(clientDateKey: unknown): string {
-  const serverUtcToday = new Date().toISOString().slice(0, 10);
-  return trustedClientDay(clientDateKey, serverUtcToday) ?? todayKey();
+  return trustedClientDay(clientDateKey, serverUtcToday()) ?? todayKey();
+}
+
+/**
+ * Every day `userDayKey` could pick right now (the server's UTC yesterday,
+ * today and tomorrow), so a page can preload per-day numbers and the browser
+ * picks the one for its own day.
+ */
+export function possibleUserDays(): string[] {
+  return trustedClientDays(serverUtcToday());
 }

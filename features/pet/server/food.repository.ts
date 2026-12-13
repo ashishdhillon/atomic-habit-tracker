@@ -22,6 +22,25 @@ export async function countFeedsUsedToday(userId: string, dateKey: string, db: D
   return aggregate._sum.amount ?? 0;
 }
 
+/**
+ * Feeds spent on each of the given days, in one query. Days with no feeds are
+ * absent. The page loads the few days the user's own "today" could be, and the
+ * browser picks its day, so the pool matches what feeding will check.
+ */
+export async function countFeedsUsedByDay(
+  userId: string,
+  dateKeys: readonly string[],
+  db: DbClient = defaultDb,
+): Promise<Record<string, number>> {
+  validateDatabaseUrl();
+  const groups = await db.petFeedLog.groupBy({
+    by: ["dateKey"],
+    _sum: { amount: true },
+    where: { userId, dateKey: { in: [...dateKeys] } },
+  });
+  return Object.fromEntries(groups.map((group) => [group.dateKey, group._sum.amount ?? 0]));
+}
+
 /** Count habits the user completed today — the primary half of the food pool. */
 async function countCompletedHabitsToday(userId: string, dateKey: string, db: DbClient): Promise<number> {
   return db.habitCheckIn.count({ where: { userId, dateKey, done: true } });

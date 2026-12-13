@@ -4,6 +4,7 @@ import {
   adoptPet,
   buryPet,
   countEarnedFoodToday,
+  countFeedsUsedByDay,
   deletePet,
   feedPet,
   listPets,
@@ -314,6 +315,32 @@ describe("pet repository", () => {
       const db = makeDb({ row: null });
       await expect(deletePet("user_1", "ghost", db)).resolves.toBe(false);
       expect((db as never as { pet: { delete: ReturnType<typeof vi.fn> } }).pet.delete).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("countFeedsUsedByDay", () => {
+  beforeEach(() => {
+    process.env.DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/atomicly";
+  });
+
+  it("sums this user's feeds per requested day in one query, leaving out days with none", async () => {
+    // Given: feeds on two of the three requested days
+    const groupBy = vi.fn(async () => [
+      { dateKey: "2030-01-01", _sum: { amount: 3 } },
+      { dateKey: "2030-01-02", _sum: { amount: 1 } },
+    ]);
+    const db = { petFeedLog: { groupBy } } as never;
+
+    // When
+    const byDay = await countFeedsUsedByDay("user_1", ["2029-12-31", "2030-01-01", "2030-01-02"], db);
+
+    // Then: one grouped query, scoped to the user and the days asked for
+    expect(byDay).toEqual({ "2030-01-01": 3, "2030-01-02": 1 });
+    expect(groupBy).toHaveBeenCalledWith({
+      by: ["dateKey"],
+      _sum: { amount: true },
+      where: { userId: "user_1", dateKey: { in: ["2029-12-31", "2030-01-01", "2030-01-02"] } },
     });
   });
 });
