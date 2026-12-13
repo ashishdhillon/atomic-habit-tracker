@@ -17,7 +17,7 @@
 import { vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-import type { Habit } from "@/lib/types";
+import type { Habit, Todo } from "@/lib/types";
 
 /** Router spy used across all ui-states tests. */
 export const routerMock = {
@@ -32,6 +32,7 @@ export const paramsMock: { current: { id: string } } = { current: { id: "missing
 export const storeMock = {
   habits: [] as Habit[],
   journal: [] as never[],
+  todos: [] as Todo[],
   identity: { statement: "", values: [] as string[] },
   weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
   weeklyReviews: [] as never[],
@@ -101,6 +102,7 @@ export function makeHabit(patch: Partial<Habit> = {}): Habit {
 export function resetUiStateMocks() {
   storeMock.habits = [];
   storeMock.journal = [];
+  storeMock.todos = [];
   storeMock.identity = { statement: "", values: [] };
   storeMock.weeklyReviews = [];
   storeMock.formationVerdicts = [];
