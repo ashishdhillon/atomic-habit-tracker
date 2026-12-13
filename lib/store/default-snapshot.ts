@@ -16,6 +16,7 @@ export const defaultSnapshot: StoreSnapshot = {
     wentWell: "",
     smallestFix: "",
     identityVote: "",
+    identities: [],
   },
   weeklyReviews: [],
   completedLessons: [],

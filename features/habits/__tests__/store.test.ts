@@ -40,7 +40,7 @@ function makeSnapshot(habits: Habit[]) {
     habits,
     journal: [],
     identity: { statement: "", values: [] },
-    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
     weeklyReviews: [],
     completedLessons: [],
     formationVerdicts: [],

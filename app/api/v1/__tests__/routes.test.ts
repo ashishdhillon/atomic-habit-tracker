@@ -278,7 +278,7 @@ describe("API v1 route contracts", () => {
     await expect(jsonBody(await identity.PUT(jsonRequest("https://atomicly.test/api/v1/reflection/identity", { statement: "I show up", values: [] }, { method: "PUT" })))).resolves.toMatchObject({ ok: true, data: { identity: { statement: "I show up" } } });
     await expect(jsonBody(await preferences.PATCH(jsonRequest("https://atomicly.test/api/v1/reflection/preferences", { theme: "dark" }, { method: "PATCH" })))).resolves.toMatchObject({ ok: true, data: { preferences: { theme: "dark" } } });
     await expect(jsonBody(await weekly.GET(new Request("https://atomicly.test/api/v1/reflection/weekly-review?weekStartKey=2030-01-01")))).resolves.toMatchObject({ ok: true, data: { review: { weekStartKey: "2030-01-01" } } });
-    await expect(jsonBody(await weekly.PUT(jsonRequest("https://atomicly.test/api/v1/reflection/weekly-review", { weekStartKey: "2030-01-01", wentWell: "A", smallestFix: "B", identityVote: "C" }, { method: "PUT" })))).resolves.toMatchObject({ ok: true });
+    await expect(jsonBody(await weekly.PUT(jsonRequest("https://atomicly.test/api/v1/reflection/weekly-review", { weekStartKey: "2030-01-01", wentWell: "A", smallestFix: "B", identityVote: "C", identities: [] }, { method: "PUT" })))).resolves.toMatchObject({ ok: true });
     await expect(jsonBody(await verdicts.POST(jsonRequest("https://atomicly.test/api/v1/reflection/formation-verdicts", { habitId: "habit_1", score: 4, formed: true })))).resolves.toMatchObject({ ok: true, data: { verdict: { habitId: "habit_1" } } });
   });
 

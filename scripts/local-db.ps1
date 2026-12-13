@@ -309,6 +309,7 @@ async function main() {
             wentWell: "Kept the core habits visible.",
             smallestFix: "Prepare the environment earlier.",
             identityVote: "I showed up consistently.",
+            identities: [...new Set(habits.slice(0, 2).map((habit) => habit.identity))],
           },
         });
       }
@@ -678,6 +679,7 @@ async function main() {
             wentWell: "The easiest habits stayed close to their cues.",
             smallestFix: "Move one cue earlier in the day and prepare the environment.",
             identityVote: "I cast more votes for the identity I want.",
+            identities: [...new Set(habits.slice(0, 2).map((habit) => habit.identity))],
             createdAt: dayDate,
           },
         });

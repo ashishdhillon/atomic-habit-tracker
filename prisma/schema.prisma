@@ -221,6 +221,8 @@ model WeeklyReview {
   wentWell     String   @default("")
   smallestFix  String   @default("")
   identityVote String   @default("")
+  // Habit identity labels the user voted for this week (multi-select).
+  identities   String[] @default([])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

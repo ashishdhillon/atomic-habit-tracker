@@ -91,6 +91,8 @@ const weeklyReviewSchema = z.object({
   wentWell: z.string().max(4000).default(""),
   smallestFix: z.string().max(4000).default(""),
   identityVote: z.string().max(4000).default(""),
+  // Older backups predate identity multi-select, so this defaults to none.
+  identities: z.array(z.string().trim().min(1).max(160)).max(50).default([]),
   updatedAt: z.string().optional(),
 });
 

@@ -31,7 +31,7 @@ export function makeSnapshot(patch: Partial<StoreSnapshot> = {}) {
     habits: [],
     journal: [],
     identity: { statement: "", values: [] },
-    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
     weeklyReviews: [],
     completedLessons: [],
     formationVerdicts: [],

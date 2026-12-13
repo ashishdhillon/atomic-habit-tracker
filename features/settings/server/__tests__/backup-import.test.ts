@@ -171,7 +171,7 @@ describe("mergeBackup", () => {
     const file = envelope({
       identity: { statement: "I am a reader", values: ["growth"] },
       preferences: { theme: "dark", accentHue: 145 },
-      weeklyReviews: [{ weekStartKey: "2026-06-01", wentWell: "ok", smallestFix: "", identityVote: "" }],
+      weeklyReviews: [{ weekStartKey: "2026-06-01", wentWell: "ok", smallestFix: "", identityVote: "", identities: [] }],
       completedLessons: [1, 2, 3],
     });
 

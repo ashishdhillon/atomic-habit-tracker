@@ -20,6 +20,7 @@ export const weeklyReviewSchema = z.object({
   wentWell: z.string().trim().max(4000).default(""),
   smallestFix: z.string().trim().max(4000).default(""),
   identityVote: z.string().trim().max(4000).default(""),
+  identities: z.array(z.string().trim().min(1).max(160)).max(50).default([]),
 });
 
 export const identitySchema = z.object({

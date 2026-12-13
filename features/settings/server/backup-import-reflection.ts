@@ -52,6 +52,7 @@ export async function importWeeklyReviews(tx: Tx, userId: string, data: BackupDa
       wentWell: review.wentWell,
       smallestFix: review.smallestFix,
       identityVote: review.identityVote,
+      identities: review.identities,
     };
     await tx.weeklyReview.upsert({
       where: { userId_weekStartKey: { userId, weekStartKey: review.weekStartKey } },

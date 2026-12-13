@@ -122,6 +122,7 @@ describe("domain server actions", () => {
       wentWell: "A",
       smallestFix: "B",
       identityVote: "C",
+      identities: [],
     })).resolves.toEqual(review);
 
     expect(mocks.createJournalEntry).toHaveBeenCalledWith("user_1", expect.objectContaining({ dateKey: "2030-01-02" }));

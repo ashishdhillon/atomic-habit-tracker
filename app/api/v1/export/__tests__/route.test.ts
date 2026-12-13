@@ -26,7 +26,7 @@ function snapshot(): StoreSnapshot {
     habits: [testHabit({ id: "h1", name: "Read" })],
     journal: [{ id: "j1", date: "2026-06-02", title: "Win", body: "", mood: "good", tags: [] }],
     identity: testIdentity(),
-    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "" },
+    weeklyReview: { wentWell: "", smallestFix: "", identityVote: "", identities: [] },
     weeklyReviews: [],
     completedLessons: [1],
     formationVerdicts: [],
