@@ -224,4 +224,36 @@ describe("todos store: placing a card", () => {
       expect(vi.mocked(reorderTodosAction).mock.calls.at(-1)?.[0]).toEqual(["b", "c", "a"]);
     });
   });
+
+  it("keeps a saved column move when the reorders after it fail", async () => {
+    // Given: a (To do, position 5) and d (Doing); the move will save but every reorder will fail
+    const a = testTodo({ id: "a", position: 5 });
+    const d = testTodo({ id: "d", status: "doing", position: 0 });
+    const { result } = renderSlice([a, d]);
+    vi.mocked(moveTodoAction).mockResolvedValue({ ok: true, todo: { ...a, status: "doing", position: 0 }, next: null, removedNextId: null });
+    let failFirst!: (error: Error) => void;
+    vi.mocked(reorderTodosAction)
+      .mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)))
+      .mockRejectedValueOnce(new Error("offline"));
+
+    // When: a is moved above d, then (while that saves) d is dropped above a; both reorders fail
+    let first!: Promise<boolean>;
+    let second!: Promise<boolean>;
+    await act(async () => {
+      first = result.current.placeTodo("a", { status: "doing" }, ["a", "d"]);
+    });
+    await act(async () => {
+      second = result.current.placeTodo("d", null, ["d", "a"]);
+    });
+    await act(async () => {
+      failFirst(new Error("offline"));
+      await first;
+      await second;
+    });
+
+    // Then: a stays in Doing at the position the server saved for the move
+    const saved = result.current.todos.find((todo) => todo.id === "a");
+    expect(saved?.status).toBe("doing");
+    expect(saved?.position).toBe(0);
+  });
 });

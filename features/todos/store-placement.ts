@@ -20,6 +20,8 @@
  * When a save fails, only that placement's cards go back to their saved
  * numbers, and only those no later waiting placement also covers (that later
  * one saves what is on screen then, or puts the cards back itself if it fails).
+ * A column move counts as saved as soon as the server accepts it, even if the
+ * reorder after it fails.
  */
 
 import { useCallback, useRef, type MutableRefObject } from "react";
@@ -94,11 +96,14 @@ export function useTodoPlacement(options: {
 
       if (move) {
         const order = currentOrder(columnIds);
-        const moved = await moveTodo(id, { ...move, position: Math.max(order.indexOf(id), 0) });
+        const position = Math.max(order.indexOf(id), 0);
+        const moved = await moveTodo(id, { ...move, position });
         if (!moved) {
           undo();
           return false;
         }
+        // The server now has this card at `position`; a later failed reorder must not undo that.
+        confirmed.current.set(id, position);
         showIntended();
       }
 
