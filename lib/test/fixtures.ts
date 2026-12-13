@@ -5,6 +5,7 @@ import type {
   JournalEntry,
   StoreSnapshot,
   StoreState,
+  Todo,
   UserPreferences,
   WeeklyReview,
   WeeklyReviewAnswers,
@@ -125,6 +126,28 @@ export function testFormationVerdict(patch: Partial<FormationVerdict> = {}): For
   };
 }
 
+export function testTodo(patch: Partial<Todo> = {}): Todo {
+  return {
+    id: "todo_1",
+    title: "Lay out running kit",
+    notes: "",
+    status: "todo",
+    favorite: false,
+    dueDate: null,
+    weekOf: null,
+    estimateMinutes: null,
+    recurrence: null,
+    completedOn: null,
+    generatedFromId: null,
+    habitIds: [],
+    identities: [],
+    position: 0,
+    createdAt: "2030-01-01T00:00:00.000Z",
+    updatedAt: "2030-01-01T00:00:00.000Z",
+    ...patch,
+  };
+}
+
 export function testStoreSnapshot(patch: Partial<StoreSnapshot> = {}): StoreSnapshot {
   return {
     habits: [testHabit()],
@@ -137,6 +160,7 @@ export function testStoreSnapshot(patch: Partial<StoreSnapshot> = {}): StoreSnap
     preferences: testPreferences(),
     pets: [],
     petFeedsUsedToday: 0,
+    todos: [],
     ...patch,
   };
 }
@@ -174,6 +198,7 @@ export function testStoreContext(patch: Partial<StoreState> = {}): StoreState {
     feedPet: async () => {},
     buryPet: async () => {},
     deletePet: async () => {},
+    todos: snapshot.todos ?? [],
     toast: null,
     showToast: () => {},
     streak: () => 0,

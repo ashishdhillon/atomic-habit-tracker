@@ -49,6 +49,7 @@ model User {
   formationVerdicts FormationVerdict[]
   pets              Pet[]
   petFeedLogs       PetFeedLog[]
+  todos             Todo[]
 }
 
 model Account {
@@ -148,6 +149,7 @@ model Habit {
   notes     HabitNote[]
   contract  HabitContract?
   verdicts  FormationVerdict[]
+  todoLinks TodoHabit[]
 
   @@index([userId, createdAt])
   @@index([userId, archivedAt])
@@ -307,4 +309,50 @@ model PetFeedLog {
 
   @@index([userId, dateKey])
   @@index([petId, dateKey])
+}
+
+// A personal todo (one-off task or recurring chore). Recurring series are stored
+// one row per occurrence: completing an occurrence inserts the next one and
+// points it back via `generatedFromId`. Status is a plain string checked by Zod
+// ("todo" | "doing" | "done") so new statuses need no Postgres enum migration.
+model Todo {
+  id              String   @id @default(cuid())
+  userId          String
+  title           String   @db.VarChar(120)
+  notes           String   @default("") @db.VarChar(2000)
+  status          String   @default("todo")
+  favorite        Boolean  @default(false)
+  // YYYY-MM-DD day keys, like habit check-ins.
+  dueDate         String?
+  // Monday (YYYY-MM-DD) of the week the todo is allocated to, if any.
+  weekOf          String?
+  estimateMinutes Int?
+  // { kind: "daily" } | { kind: "weekly", weekdays: number[] } | { kind: "monthly", day: 1..31 }
+  recurrence      Json?
+  completedOn     String?
+  // The previous occurrence in a recurring series (unique: one successor each).
+  generatedFromId String?  @unique
+  // Free identity labels, the same pattern as WeeklyReview.identities.
+  identities      String[] @default([])
+  position        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habits TodoHabit[]
+
+  @@index([userId, status])
+}
+
+// Join table linking a todo to the habits it supports. Deleting either side
+// removes only the link.
+model TodoHabit {
+  todoId  String
+  habitId String
+
+  todo  Todo  @relation(fields: [todoId], references: [id], onDelete: Cascade)
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@id([todoId, habitId])
+  @@index([habitId])
 }

@@ -105,6 +105,8 @@ export interface StoreState {
   feedPet: (petId: string, amount: number) => Promise<void>;
   buryPet: (petId: string) => Promise<void>;
   deletePet: (petId: string) => Promise<void>;
+  /** The user's todos (open, plus recently done). Mutations arrive with the todos store slice. */
+  todos: Todo[];
   toast: ToastState | null;
   showToast: (msg: string, sub?: string) => void;
   streak: (habit: Habit) => number;
@@ -176,6 +178,44 @@ export interface PetDraft {
   temperament: string;
 }
 
+/** Where a todo sits in its workflow. "done" todos carry a `completedOn` day key. */
+export type TodoStatus = "todo" | "doing" | "done";
+
+/**
+ * How a recurring todo (a "chore") repeats. Weekdays use JavaScript's
+ * numbering: 0 = Sunday ... 6 = Saturday. Monthly days past the end of a short
+ * month fall on that month's last day.
+ */
+export type TodoRecurrence =
+  | { kind: "daily" }
+  | { kind: "weekly"; weekdays: number[] }
+  | { kind: "monthly"; day: number };
+
+/**
+ * A personal todo. Dates are `YYYY-MM-DD` day keys; `weekOf` is the Monday of
+ * the week it is allocated to. Timestamps are ISO strings so the snapshot is
+ * JSON-serialisable across the server/client boundary.
+ */
+export interface Todo {
+  id: string;
+  title: string;
+  notes: string;
+  status: TodoStatus;
+  favorite: boolean;
+  dueDate: string | null;
+  weekOf: string | null;
+  estimateMinutes: number | null;
+  recurrence: TodoRecurrence | null;
+  completedOn: string | null;
+  /** The previous occurrence this one was generated from (recurring series only). */
+  generatedFromId: string | null;
+  habitIds: string[];
+  identities: string[];
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StoreSnapshot {
   habits: Habit[];
   journal: JournalEntry[];
@@ -188,4 +228,6 @@ export interface StoreSnapshot {
   pets?: Pet[];
   /** Total feeds spent across the whole ecosystem today (shared food pool). */
   petFeedsUsedToday?: number;
+  /** Open todos plus todos completed in the last 30 days. Optional so older backups still parse. */
+  todos?: Todo[];
 }

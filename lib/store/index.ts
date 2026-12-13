@@ -18,6 +18,7 @@ import { usePetSlice } from "@/features/pet/store";
 import { useReflectionSlice } from "@/features/reflection/store";
 import { useSettingsSlice } from "@/features/settings/store";
 import { useStacksSlice } from "@/features/stacks/store";
+import { useTodosSlice } from "@/features/todos/store";
 import type { StoreSnapshot, StoreState } from "@/lib/types";
 
 import { defaultSnapshot } from "./default-snapshot";
@@ -33,6 +34,7 @@ export function useStore(backendSnapshot: StoreSnapshot = defaultSnapshot): Stor
   const reflectionSlice = useReflectionSlice(backendSnapshot);
   const settingsSlice = useSettingsSlice(backendSnapshot, showToast);
   const petSlice = usePetSlice(backendSnapshot, showToast);
+  const todosSlice = useTodosSlice(backendSnapshot);
 
   return useMemo(
     () => ({
@@ -41,12 +43,13 @@ export function useStore(backendSnapshot: StoreSnapshot = defaultSnapshot): Stor
       ...reflectionSlice,
       ...settingsSlice,
       ...petSlice,
+      ...todosSlice,
       toast,
       showToast,
       streak,
       longestStreak,
       completionRate,
     }),
-    [habitsSlice, stacksSlice, reflectionSlice, settingsSlice, petSlice, toast, showToast],
+    [habitsSlice, stacksSlice, reflectionSlice, settingsSlice, petSlice, todosSlice, toast, showToast],
   );
 }
