@@ -50,4 +50,18 @@ describe("backup todo record", () => {
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues[0]?.path).toEqual(["recurrence"]);
   });
+
+  it("rejects a done todo that has no completion day", () => {
+    // Given / When: a done row with completedOn missing
+    const parsed = backupTodoSchema.safeParse({ ...base, status: "done" });
+    // Then: the row is invalid, instead of restoring as a done todo that shows nowhere
+    expect(parsed.success).toBe(false);
+  });
+
+  it("accepts a done todo with its completion day", () => {
+    // Given / When: a done row as the app exports it
+    const parsed = backupTodoSchema.safeParse({ ...base, status: "done", completedOn: "2030-01-09" });
+    // Then: it is valid
+    expect(parsed.success).toBe(true);
+  });
 });

@@ -43,6 +43,15 @@ export const backupTodoSchema = z.object({
   createdAt: z.string().min(1),
 })
   // A recurring todo without a due date could never schedule its next occurrence.
-  .superRefine(refineRecurrenceNeedsDueDate);
+  .superRefine(refineRecurrenceNeedsDueDate)
+  // A done todo without a completion day would restore as "done on no day":
+  // it would vanish from the Done list, history and identity counts. Like any
+  // other malformed row it makes the file invalid. (An open row's completion
+  // day is simply cleared on import, as reopening does in the app.)
+  .superRefine((todo, ctx) => {
+    if (todo.status === "done" && !todo.completedOn) {
+      ctx.addIssue({ code: "custom", path: ["completedOn"], message: "A done todo needs the day it was completed." });
+    }
+  });
 
 export type BackupTodo = z.infer<typeof backupTodoSchema>;
