@@ -34,4 +34,16 @@ describe("todos tap targets", () => {
     // Then
     expect(item).toMatch(/min-height:\s*44px/);
   });
+
+  it("gives the small drag handle an invisible 44px square to grab", () => {
+    // Given / When: the handle and its hit-area pseudo-element
+    const handle = rule("dnd/TodoCard.module.css", ".handle");
+    const hitArea = rule("dnd/TodoCard.module.css", ".handle::before");
+    // Then: the icon stays small, but the area that reacts to a tap is 44px square around it
+    expect(handle).toMatch(/width:\s*24px/);
+    expect(handle).toMatch(/position:\s*relative/);
+    expect(hitArea).toMatch(/position:\s*absolute/);
+    expect(hitArea).toMatch(/width:\s*44px/);
+    expect(hitArea).toMatch(/height:\s*44px/);
+  });
 });
