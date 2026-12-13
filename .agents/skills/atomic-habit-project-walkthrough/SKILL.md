@@ -65,7 +65,7 @@ Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Ref
 | `/review` | Weekly review (current + archive) |
 | `/hall-of-fame` | 66-day formation review |
 | `/pet` | Pet Ecosystem — procedural Tamagotchi: adopt, feed (via habits/journalling), evolve |
-| `/identity` | Identity statement, core values, vote ledger |
+| `/identity` | Identity statement, core values, vote ledger; Progress tab per identity |
 | `/settings` | Account, appearance, data controls |
 
 Full route descriptions and the data-flow diagram live in **`atomic-habit-architecture`**.
