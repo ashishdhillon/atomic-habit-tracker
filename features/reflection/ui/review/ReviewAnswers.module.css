@@ -47,3 +47,11 @@
 .empty {
   color: var(--text-subtle);
 }
+
+/* Selected identities on the identity answer, shown as a wrapping row of badges. */
+.identities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
