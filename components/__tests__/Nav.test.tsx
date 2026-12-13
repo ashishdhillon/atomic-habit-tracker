@@ -192,6 +192,17 @@ describe("Nav — mobile top bar", () => {
     expect(banner.hasAttribute("data-top-obstruction")).toBe(true);
   });
 
+  it("offers an always-visible Todos link, since Todos has no bottom tab", () => {
+    // Given: a phone-sized user on the Today page (the sidebar is hidden there)
+    usePathnameMock.mockReturnValue("/");
+
+    // When: the nav renders
+    render(<Nav user={ALICE} />);
+
+    // Then: the top bar has a labelled Todos link that opens /todos
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByRole("link", { name: "Todos" }).getAttribute("href")).toBe("/todos");
+  });
   it("flags the bottom tab bar as a bottom obstruction for popovers", () => {
     // Given/When: the nav renders
     render(<Nav user={ALICE} />);
