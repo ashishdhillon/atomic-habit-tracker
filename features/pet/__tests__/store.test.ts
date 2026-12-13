@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adoptPetAction, feedPetAction } from "@/features/pet/actions";
+import { todayKey } from "@/lib/helpers";
 import { useStore } from "@/lib/store";
 import type { Pet, StoreSnapshot } from "@/lib/types";
 
@@ -129,6 +130,22 @@ describe("store pet callbacks", () => {
       // Stored(2) + 1 would have been 3 (full); the decayed-then-fed value is far lower.
       expect(optimistic.satiety).toBeLessThan(2);
       expect(optimistic.satiety).toBeGreaterThan(0);
+    });
+
+    it("sends the browser's own day so the feed is counted on the day the food was earned", () => {
+      // Given: a live pet and a server answer held pending
+      const now = Date.now();
+      const pet = makePet(now, {});
+      vi.mocked(feedPetAction).mockReturnValue(new Promise(() => {}));
+      const { result } = renderHook(() => useStore(snapshotWith(pet)));
+
+      // When: the user feeds it
+      act(() => {
+        void result.current.feedPet("pet_1", 1);
+      });
+
+      // Then: the browser's today goes with the feed
+      expect(feedPetAction).toHaveBeenCalledWith("pet_1", 1, todayKey());
     });
   });
 

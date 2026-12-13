@@ -15,6 +15,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireUserId } from "@/lib/auth/session";
 import { todayKey } from "@/lib/helpers";
+import { userDayKey } from "@/lib/server/user-day";
 import { logger, redactUserId } from "@/lib/logger";
 
 import {
@@ -30,7 +31,6 @@ import {
   type TodoMoveInput,
   type TodoUpdateInput,
 } from "./contracts";
-import { trustedClientDay } from "./model/day-keys";
 import {
   completeTodo,
   createTodo,
@@ -59,10 +59,7 @@ const TODOS_PATH = "/todos";
  * The day a completion is recorded on: the browser's own "today" when it is
  * believable (within a day of the server's UTC date), else the server's day.
  */
-function completionDay(clientDateKey: unknown): string {
-  const serverUtcToday = new Date().toISOString().slice(0, 10);
-  return trustedClientDay(clientDateKey, serverUtcToday) ?? todayKey();
-}
+const completionDay = userDayKey;
 
 /** Refresh cached pages only when something was actually written. */
 function revalidateOnSuccess(result: { ok: boolean }) {

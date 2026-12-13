@@ -9,6 +9,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { todayKey } from "@/lib/helpers";
 import { clientLogger } from "@/lib/logger-client";
 import { optimistic, type ShowToast } from "@/lib/store/optimistic";
 import type { Pet, PetDraft, StoreSnapshot, StoreState } from "@/lib/types";
@@ -147,7 +148,7 @@ export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsed
             setPetFeedsUsedToday(prevFeeds);
           };
         },
-        action: () => feedPetAction(petId, amount),
+        action: () => feedPetAction(petId, amount, todayKey()),
         isRefused: (result) => !result.ok,
         onRefused: (result) => {
           if (result.ok) {
