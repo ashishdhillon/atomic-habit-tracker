@@ -49,7 +49,7 @@ async function removePromotedTodo(userId: string, todoId: string): Promise<void>
  * production, so a discriminated union is the only reliable way to surface the
  * "you've reached the 3-active-habit cap" reason to the browser.
  *
- * romTodoId is set when the user chose "Turn into habit" on a recurring
+ * `fromTodoId` is set when the user chose "Turn into habit" on a recurring
  * todo. Once the habit exists, that todo is deleted (only if it belongs to
  * the same user). If the habit cap refuses the create, the todo is untouched.
  */
