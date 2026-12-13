@@ -281,6 +281,8 @@ describe("PetEcosystem", () => {
     expect(screen.getByText("Complete a habit")).toBeTruthy();
     expect(screen.getByText("+3 food")).toBeTruthy();
     expect(screen.getByText("Save a weekly review")).toBeTruthy();
+    // And finishing a todo is listed with its daily cap
+    expect(screen.getByText("Finish a todo (up to 3 food a day)")).toBeTruthy();
   });
 
   it("reports each vital as an accessible meter", () => {

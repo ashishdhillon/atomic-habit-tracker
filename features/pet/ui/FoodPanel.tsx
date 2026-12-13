@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui";
 
-import { FOOD_PER_HABIT, FOOD_PER_JOURNAL } from "..";
+import { FOOD_PER_HABIT, FOOD_PER_JOURNAL, FOOD_PER_TODO, MAX_TODO_FOOD_PER_DAY } from "..";
 import styles from "./FoodPanel.module.css";
 
 const SOURCES = [
@@ -8,6 +8,7 @@ const SOURCES = [
   { label: "Write a journal entry", amount: FOOD_PER_JOURNAL },
   { label: "Add a note to a check-in", amount: FOOD_PER_JOURNAL },
   { label: "Save a weekly review", amount: FOOD_PER_JOURNAL },
+  { label: `Finish a todo (up to ${MAX_TODO_FOOD_PER_DAY} food a day)`, amount: FOOD_PER_TODO },
 ] as const;
 
 /**
