@@ -90,6 +90,26 @@ export function useTodoChanges(options: {
     return run;
   }, []);
 
+  /**
+   * Reserve a todo's turn now for a write that will run later (a Board/Week
+   * placement waiting in its own queue). Later changes to that todo wait until
+   * `release` is called, so they are saved after it, in the order the user made
+   * them. `ready` settles once every earlier change to the todo has finished.
+   */
+  const hold = useCallback((id: string) => {
+    let release!: () => void;
+    const finished = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const before = queues.current.get(id) ?? Promise.resolve();
+    const tail = before.then(() => finished);
+    queues.current.set(id, tail);
+    void tail.then(() => {
+      if (queues.current.get(id) === tail) queues.current.delete(id);
+    });
+    return { ready: before, release };
+  }, []);
+
   const change = useCallback(
     async <R extends ChangeResult>(
       id: string,
@@ -97,6 +117,8 @@ export function useTodoChanges(options: {
       fields: readonly TodoField[],
       action: () => Promise<R>,
       log: ChangeLog,
+      // True when the caller already holds this todo's turn (see `hold`).
+      held = false,
     ) => {
       const current = todosRef.current.find((todo) => todo.id === id);
       if (!current) {
@@ -106,11 +128,14 @@ export function useTodoChanges(options: {
       // With nothing in flight, what is on screen is what the server has.
       if (!pending.current.has(id)) confirmed.current.set(id, current);
       const item: PendingChange = { change, fields };
-      pending.current.set(id, [...(pending.current.get(id) ?? []), item]);
+      // A held write was asked for before every change still waiting now, so it goes first.
+      const later = held ? (pending.current.get(id) ?? []) : [];
+      pending.current.set(id, held ? [item, ...later] : [...(pending.current.get(id) ?? []), item]);
 
       const result = await optimistic<R>({
         apply: () => {
-          setTodos((list) => list.map((todo) => (todo.id === id ? change(todo) : todo)));
+          const shown = (todo: Todo) => later.reduce((next, entry) => entry.change(next), change(todo));
+          setTodos((list) => list.map((todo) => (todo.id === id ? shown(todo) : todo)));
           clientLogger.info(log.info, { event: log.event, todoId: id, ...log.context });
           return () => {
             const base = confirmed.current.get(id) ?? current;
@@ -118,7 +143,7 @@ export function useTodoChanges(options: {
             setTodos((list) => list.map((todo) => (todo.id === id ? withPending(id, todo, base, fields) : todo)));
           };
         },
-        action: () => enqueue(id, action),
+        action: () => (held ? action() : enqueue(id, action)),
         isRefused: (answer) => !answer.ok,
         onRefused: refused(log.toast, `${log.event}_refused`),
         onSuccess: (answer) => {
@@ -176,5 +201,5 @@ export function useTodoChanges(options: {
     [enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
   );
 
-  return useMemo(() => ({ change, remove }), [change, remove]);
+  return useMemo(() => ({ change, remove, hold }), [change, remove, hold]);
 }

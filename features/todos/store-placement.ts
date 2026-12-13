@@ -22,6 +22,10 @@
  * one saves what is on screen then, or puts the cards back itself if it fails).
  * A column move counts as saved as soon as the server accepts it, even if the
  * reorder after it fails.
+ *
+ * Each placement also takes its cards' turns in the per-todo queue (see
+ * store-changes) the moment it is made, so a later tick, edit or delete of one
+ * of those cards is saved after it, never overwritten by it.
  */
 
 import { useCallback, useRef, type MutableRefObject } from "react";
@@ -37,10 +41,11 @@ import { applyTodoOrder } from "./model/todo-positions";
 export function useTodoPlacement(options: {
   todosRef: MutableRefObject<Todo[]>;
   setTodos: (update: (current: Todo[]) => Todo[]) => void;
-  moveTodo: (id: string, move: TodoMove) => Promise<boolean>;
+  moveTodo: (id: string, move: TodoMove, held?: boolean) => Promise<boolean>;
+  holdTodo: (id: string) => { ready: Promise<unknown>; release: () => void };
   showToast: ShowToast;
 }) {
-  const { todosRef, setTodos, moveTodo, showToast } = options;
+  const { todosRef, setTodos, moveTodo, holdTodo, showToast } = options;
   // The tail of the placement queue, and the cards each waiting or running placement covers, oldest first.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef<Array<ReadonlySet<string>>>([]);
@@ -97,7 +102,7 @@ export function useTodoPlacement(options: {
       if (move) {
         const order = currentOrder(columnIds);
         const position = Math.max(order.indexOf(id), 0);
-        const moved = await moveTodo(id, { ...move, position });
+        const moved = await moveTodo(id, { ...move, position }, true);
         if (!moved) {
           undo();
           return false;
@@ -154,17 +159,21 @@ export function useTodoPlacement(options: {
 
       const covered: ReadonlySet<string> = new Set(orderedIds);
       pending.current.push(covered);
+      // Take the cards' per-todo turns now, so later ticks/edits of them wait for this placement.
+      const holds = orderedIds.map((todoId) => holdTodo(todoId));
       const run = async () => {
         try {
+          await Promise.all(holds.map((held) => held.ready));
           return await save(id, move, orderedIds, covered);
         } finally {
           pending.current = pending.current.filter((cards) => cards !== covered);
+          holds.forEach((held) => held.release());
         }
       };
       const result = queue.current.then(run, run);
       queue.current = result.catch(() => undefined);
       return result;
     },
-    [moveTodo, save, setTodos, todosRef],
+    [holdTodo, moveTodo, save, setTodos, todosRef],
   );
 }

@@ -133,7 +133,7 @@ export function useTodosSlice(
    * (including a recurring successor added or removed). Shared by update,
    * move, complete and reopen; changes to one todo are queued (see store-changes).
    */
-  const { change: changeTodo, remove: removeTodo } = useTodoChanges({ todosRef, setTodos, showToast, refused });
+  const { change: changeTodo, remove: removeTodo, hold: holdTodo } = useTodoChanges({ todosRef, setTodos, showToast, refused });
   /** Add a todo instantly under a temporary id, then swap in the saved one. */
   const createTodo = useCallback(
     async (draft: TodoDraft) => {
@@ -181,8 +181,9 @@ export function useTodosSlice(
     [blockedByCap, changeTodo],
   );
 
+  /** `held`: the Board/Week placement queue already holds this todo's turn. */
   const moveTodo = useCallback(
-    async (id: string, move: TodoMove) => {
+    async (id: string, move: TodoMove, held = false) => {
       const toast = "Couldn't move todo";
       const existing = todosRef.current.find((todo) => todo.id === id);
       // Moving a done todo back to To do / Doing reopens it, which needs a free open slot.
@@ -194,12 +195,12 @@ export function useTodosSlice(
         event: "store.todo.move",
         toast,
         context: { status: move.status },
-      });
+      }, held);
     },
     [blockedByCap, changeTodo],
   );
 
-  const placeTodo = useTodoPlacement({ todosRef, setTodos, moveTodo, showToast });
+  const placeTodo = useTodoPlacement({ todosRef, setTodos, moveTodo, holdTodo, showToast });
 
   const completeTodo = useCallback(
     (id: string) => {

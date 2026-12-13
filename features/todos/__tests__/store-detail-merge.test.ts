@@ -55,11 +55,16 @@ describe("todos store: a late detail change keeps a newer drag order", () => {
       favourite = result.current.updateTodo("a", { favorite: true });
     });
 
-    // When: b is dragged above a (saved), then the favourite answer comes back still holding position 0
-    await act(() => result.current.placeTodo("b", null, ["b", "a"]));
+    // When: b is dragged above a, then the favourite answer comes back still holding position 0
+    // (the drag waits for a's earlier favourite before it saves)
+    let placed!: Promise<boolean>;
+    act(() => {
+      placed = result.current.placeTodo("b", null, ["b", "a"]);
+    });
     await act(async () => {
       answer.resolve({ ok: true, todo: { ...a, favorite: true, position: 0 } });
       await favourite;
+      await placed;
     });
 
     // Then: the screen matches the last saved order and a is favourited
@@ -68,7 +73,7 @@ describe("todos store: a late detail change keeps a newer drag order", () => {
     expect(result.current.todos.find((todo) => todo.id === "a")?.favorite).toBe(true);
   });
 
-  it("keeps b, a when the favourite fails after the drag was saved", async () => {
+  it("keeps b, a when the favourite fails while the drag waits to save", async () => {
     // Given: favouriting a is still waiting for the server
     const answer = deferred<Awaited<ReturnType<typeof updateTodoAction>>>();
     vi.mocked(updateTodoAction).mockReturnValue(answer.promise);
@@ -78,11 +83,15 @@ describe("todos store: a late detail change keeps a newer drag order", () => {
       favourite = result.current.updateTodo("a", { favorite: true });
     });
 
-    // When: b is dragged above a (saved), then the favourite fails
-    await act(() => result.current.placeTodo("b", null, ["b", "a"]));
+    // When: b is dragged above a, then the favourite fails
+    let placed!: Promise<boolean>;
+    act(() => {
+      placed = result.current.placeTodo("b", null, ["b", "a"]);
+    });
     await act(async () => {
       answer.reject(new Error("network down"));
       await favourite;
+      await placed;
     });
 
     // Then: only the favourite is undone; the newer order stays
