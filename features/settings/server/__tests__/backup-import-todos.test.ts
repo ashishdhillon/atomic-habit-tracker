@@ -13,7 +13,12 @@ import { mergeBackup } from "../backup-import";
 type Row = { id: string; userId?: string; recurrence?: unknown; status?: string };
 
 /** A mock Prisma client. `openTodos` are the user's open todos already saved. */
-function makeDb({ ownedHabits = [] as string[], openTodos = [] as Row[], foreignTodoIds = [] as string[] } = {}) {
+function makeDb({
+  ownedHabits = [] as string[],
+  openTodos = [] as Row[],
+  foreignTodoIds = [] as string[],
+  ownTodoIds = [] as string[],
+} = {}) {
   const tx = {
     habit: {
       findUnique: vi.fn(async () => null),
@@ -28,9 +33,12 @@ function makeDb({ ownedHabits = [] as string[], openTodos = [] as Row[], foreign
     },
     todo: {
       findMany: vi.fn(async () => openTodos.map((row) => ({ id: row.id, recurrence: row.recurrence ?? null }))),
-      findUnique: vi.fn(async (args: { where: { id?: string } }) =>
-        args.where.id && foreignTodoIds.includes(args.where.id) ? { userId: "someone_else", id: args.where.id } : null,
-      ),
+      // `foreignTodoIds` belong to another account; `ownTodoIds` are already saved for user_1.
+      findUnique: vi.fn(async (args: { where: { id?: string } }) => {
+        if (args.where.id && foreignTodoIds.includes(args.where.id)) return { userId: "someone_else", id: args.where.id };
+        if (args.where.id && ownTodoIds.includes(args.where.id)) return { userId: "user_1", id: args.where.id };
+        return null;
+      }),
       upsert: vi.fn(async () => ({})),
     },
     ...Object.fromEntries(
@@ -56,6 +64,11 @@ const weekly = { kind: "weekly", weekdays: [1] };
 /** The ids of the todos that were written, in order. */
 function writtenIds(tx: ReturnType<typeof makeDb>["tx"]) {
   return tx.todo.upsert.mock.calls.map((call) => (call as unknown as [{ where: { id: string } }])[0].where.id);
+}
+
+/** The create/update payload of the n-th todo write. */
+function upsertArgs(tx: ReturnType<typeof makeDb>["tx"], n: number) {
+  return (tx.todo.upsert.mock.calls[n] as unknown as [{ create: Record<string, unknown> }])[0];
 }
 
 describe("mergeBackup todos", () => {
@@ -183,6 +196,55 @@ describe("mergeBackup todos", () => {
     // Then: it is skipped, not written
     expect(tx.todo.upsert).not.toHaveBeenCalled();
     expect(summary.skipped).toBe(1);
+  });
+
+  it("drops a series link that points at another user's todo", async () => {
+    // Given: a crafted backup whose todo claims to follow someone else's todo
+    const { db, tx } = makeDb({ foreignTodoIds: ["their_todo"] });
+    const file = envelope({ todos: [backupTodo({ generatedFromId: "their_todo" })] });
+
+    // When
+    await mergeBackup("user_1", file, db as never);
+
+    // Then: the todo is restored without the link, so their series is untouched
+    expect(upsertArgs(tx, 0).create.generatedFromId).toBeNull();
+  });
+
+  it("drops a series link to a todo that exists nowhere", async () => {
+    // Given: a link to an id that is not in the account or the file
+    const { db, tx } = makeDb();
+
+    // When
+    await mergeBackup("user_1", envelope({ todos: [backupTodo({ generatedFromId: "ghost" })] }), db as never);
+
+    // Then: the link is dropped
+    expect(upsertArgs(tx, 0).create.generatedFromId).toBeNull();
+  });
+
+  it("keeps a series link to the user's own saved todo", async () => {
+    // Given: the predecessor is already in the user's account
+    const { db, tx } = makeDb({ ownTodoIds: ["mine"] });
+
+    // When
+    await mergeBackup("user_1", envelope({ todos: [backupTodo({ generatedFromId: "mine" })] }), db as never);
+
+    // Then: the link survives
+    expect(upsertArgs(tx, 0).create.generatedFromId).toBe("mine");
+  });
+
+  it("keeps a series link to a predecessor restored later in the same file", async () => {
+    // Given: the successor is listed before its predecessor in the backup
+    const { db, tx } = makeDb();
+    const todos = [
+      backupTodo({ id: "next", generatedFromId: "prev" }),
+      backupTodo({ id: "prev", status: "done", completedOn: "2030-01-05" }),
+    ];
+
+    // When
+    await mergeBackup("user_1", envelope({ todos }), db as never);
+
+    // Then: the link survives because "prev" is restored by this import
+    expect(upsertArgs(tx, 0).create.generatedFromId).toBe("prev");
   });
 
   it("rejects the whole file when a todo row is invalid", async () => {

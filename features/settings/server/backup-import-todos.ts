@@ -31,6 +31,9 @@ export async function importTodos(tx: Tx, userId: string, data: BackupData, summ
   });
   const openById = new Map(openRows.map((row) => [row.id, row.recurrence != null]));
 
+  // First decide which rows will be restored, so a recurring series link can
+  // point at a todo restored later in this same file.
+  const accepted: BackupTodo[] = [];
   for (const todo of data.todos) {
     const existing = await tx.todo.findUnique({ where: { id: todo.id }, select: { userId: true } });
     if (existing && existing.userId !== userId) {
@@ -49,6 +52,14 @@ export async function importTodos(tx: Tx, userId: string, data: BackupData, summ
       continue;
     }
 
+    accepted.push(todo);
+    if (isOpen) openById.set(todo.id, recurring);
+    else openById.delete(todo.id);
+  }
+
+  const restoredIds = new Set(accepted.map((todo) => todo.id));
+  for (const todo of accepted) {
+    const isOpen = isOpenStatus(todo.status);
     const fields = {
       title: todo.title,
       notes: todo.notes,
@@ -60,7 +71,7 @@ export async function importTodos(tx: Tx, userId: string, data: BackupData, summ
       recurrence: todo.recurrence ?? Prisma.DbNull,
       // Only a done todo has a completion day.
       completedOn: isOpen ? null : todo.completedOn,
-      generatedFromId: await safeGeneratedFromId(tx, todo),
+      generatedFromId: await safeGeneratedFromId(tx, userId, todo, restoredIds),
       identities: todo.identities,
       position: todo.position,
     };
@@ -72,9 +83,6 @@ export async function importTodos(tx: Tx, userId: string, data: BackupData, summ
       update: { ...fields, habits: { deleteMany: {}, create: links } },
     });
     summary.todos += 1;
-
-    if (isOpen) openById.set(todo.id, recurring);
-    else openById.delete(todo.id);
   }
 }
 
@@ -96,9 +104,23 @@ function countOpen(openById: Map<string, boolean>): OpenTodoCounts {
  * A recurring series links each todo to the one before it, and no two todos
  * may point at the same predecessor. Keep the link only when no other todo
  * already claims it; otherwise restore the todo without it.
+ *
+ * The predecessor must also belong to this user — either already saved in
+ * their account or restored by this same import. A crafted file pointing at
+ * another user's todo would otherwise "use up" that todo's one successor slot
+ * and stop their recurring series from continuing.
  */
-async function safeGeneratedFromId(tx: Tx, todo: BackupTodo): Promise<string | null> {
+async function safeGeneratedFromId(
+  tx: Tx,
+  userId: string,
+  todo: BackupTodo,
+  restoredIds: ReadonlySet<string>,
+): Promise<string | null> {
   if (!todo.generatedFromId) return null;
+  if (!restoredIds.has(todo.generatedFromId)) {
+    const predecessor = await tx.todo.findUnique({ where: { id: todo.generatedFromId }, select: { userId: true } });
+    if (!predecessor || predecessor.userId !== userId) return null;
+  }
   const claimant = await tx.todo.findUnique({ where: { generatedFromId: todo.generatedFromId }, select: { id: true } });
   return claimant && claimant.id !== todo.id ? null : todo.generatedFromId;
 }
