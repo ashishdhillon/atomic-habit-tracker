@@ -52,7 +52,7 @@ For **all** local dev commands (DB lifecycle, seed/demo data, validation, kube o
 
 ## Routes (one-line summary)
 
-Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Todos** (sidebar only), **Reflect** (journal/review), **Insights** (analytics/hall of fame), **Pet**, **Settings** (settings/identity). Each has an Alt+Shift shortcut (T/H/D/R/I/P/,). Route `page.tsx` files are thin shells that render views from `@/features/<name>/ui`.
+Primary navigation (`components/nav/nav-items.ts`): **Today**, **Habits**, **Todos** (sidebar only), **Reflect** (journal/review), **Insights** (analytics/hall of fame/identity), **Pet**, **Settings**. Each has an Alt+Shift shortcut (T/H/D/R/I/P/,). Route `page.tsx` files are thin shells that render views from `@/features/<name>/ui`.
 
 | Route | Screen |
 |---|---|

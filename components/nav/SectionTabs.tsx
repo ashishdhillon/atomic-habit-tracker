@@ -7,7 +7,7 @@ import styles from "./SectionTabs.module.css";
  *
  * The nav groups several existing pages under one destination without moving
  * their URLs: "Reflect" = Journal | Weekly review, "Insights" = Analytics |
- * Hall of Fame. Each page's route layout renders the matching tab row above
+  * Hall of Fame | Identity. Each page's route layout renders the matching tab row above
  * the page so users can hop between siblings, while every old URL keeps
  * working (bookmarks, e2e specs). `/reflect` and `/insights` redirect to the
  * first tab (see next.config.ts).
@@ -23,6 +23,8 @@ export const REFLECT_TABS = [
 export const INSIGHTS_TABS = [
   { href: "/analytics", label: "Analytics" },
   { href: "/hall-of-fame", label: "Hall of Fame" },
+  // Identity progress (votes, habits and todos per identity) is an insight into who you are becoming.
+  { href: "/identity", label: "Identity" },
 ] as const;
 
 /** Tab row for the Reflect hub, shown on /journal and /review. */
@@ -34,7 +36,7 @@ export function ReflectTabs() {
   );
 }
 
-/** Tab row for the Insights hub, shown on /analytics and /hall-of-fame. */
+/** Tab row for the Insights hub, shown on /analytics, /hall-of-fame and /identity. */
 export function InsightsTabs() {
   return (
     <div className={styles.wrap}>

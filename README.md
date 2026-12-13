@@ -33,7 +33,7 @@ The app is implemented with Next.js 16.2, React 19, TypeScript, Tailwind CSS 4, 
 | `/reflect` | Reflect hub — redirects to `/journal` (tabs: Journal \| Weekly review) |
 | `/insights` | Insights hub — redirects to `/analytics` (tabs: Analytics \| Hall of Fame) |
 
-Navigation (ADR-0003): a 240px sidebar on desktop (≥1024px) with Today, Habits, Todos, Reflect, Insights, Pet, Settings and a "New habit" button; below 1024px a top bar (section title, New habit, avatar → Settings) plus a fixed bottom tab bar (Today, Habits, Reflect, Insights, Pet). Identity is linked from Settings. Keyboard shortcuts use **Alt+Shift**+key: T, H, N, D (Todos), R, I, P, `,` (plus J, W, A, F for individual pages); they are ignored while typing in a field. Nav code lives in `components/nav/` (`nav-items.ts` is the single source of truth for items and shortcuts).
+Navigation (ADR-0003): a 240px sidebar on desktop (≥1024px) with Today, Habits, Todos, Reflect, Insights, Pet, Settings and a "New habit" button; below 1024px a top bar (section title, New habit, avatar → Settings) plus a fixed bottom tab bar (Today, Habits, Reflect, Insights, Pet). Identity is the third Insights tab (Analytics | Hall of Fame | Identity) and is also linked from Settings. Keyboard shortcuts use **Alt+Shift**+key: T, H, N, D (Todos), R, I, P, `,` (plus J, W, A, F for individual pages); they are ignored while typing in a field. Nav code lives in `components/nav/` (`nav-items.ts` is the single source of truth for items and shortcuts).
 
 ## Quick Start With Docker
 

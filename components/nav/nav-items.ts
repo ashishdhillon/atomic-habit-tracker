@@ -41,7 +41,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/analytics",
     label: "Insights",
     icon: IconChart,
-    matches: ["/insights", "/analytics", "/hall-of-fame"],
+    // Identity lives in the Insights hub as its third tab.
+    matches: ["/insights", "/analytics", "/hall-of-fame", "/identity"],
     inTabBar: true,
     shortcut: "I",
   },
@@ -50,8 +51,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/settings",
     label: "Settings",
     icon: IconSettings,
-    // Identity is reached from Settings, so it highlights Settings.
-    matches: ["/settings", "/identity"],
+    matches: ["/settings"],
     inTabBar: false,
     shortcut: ",",
   },

@@ -158,22 +158,19 @@ describe("Nav — active section", () => {
     expect(tabCurrent).toHaveLength(0);
   });
 
-  it("treats Identity as part of Settings", () => {
-    // Given: the user is on the Identity page (reached from Settings)
+  it("treats Identity as part of Insights", () => {
+    // Given: the user is on the Identity page (a tab of the Insights hub)
     usePathnameMock.mockReturnValue("/identity");
 
     // When: the nav renders
     render(<Nav user={ALICE} />);
 
-    // Then: Settings is current in the sidebar and no bottom tab is
-    expect(currentLabels(sidebarNav())).toEqual(["Settings"]);
-    const tabCurrent = within(tabBar())
-      .getAllByRole("link")
-      .filter((link) => link.getAttribute("aria-current") === "page");
-    expect(tabCurrent).toHaveLength(0);
-    // And: the mobile avatar link (→ Settings) is marked current instead
+    // Then: Insights is current in both the sidebar and the bottom tab bar
+    expect(currentLabels(sidebarNav())).toEqual(["Insights"]);
+    expect(within(tabBar()).getByRole("link", { name: /Insights/, current: "page" })).toBeTruthy();
+    // And: the mobile avatar link (→ Settings) is not marked current
     const banner = screen.getByRole("banner");
-    expect(within(banner).getByRole("link", { name: "Settings", current: "page" })).toBeTruthy();
+    expect(within(banner).queryByRole("link", { name: "Settings", current: "page" })).toBeNull();
   });
 });
 

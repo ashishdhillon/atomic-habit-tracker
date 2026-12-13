@@ -18,9 +18,9 @@ app/
     layout.tsx     # Loads backend snapshot, wraps MotionProvider + StoreProvider + Nav
     page.tsx       # Today — thin; renders TodayView from @/features/habits/ui
     habits/        # /habits, /habits/new, /habits/[id]
-    analytics/  hall-of-fame/   # Insights hub (layout.tsx renders SectionTabs)
+    analytics/  hall-of-fame/  identity/   # Insights hub (layout.tsx renders SectionTabs)
     journal/    review/         # Reflect hub (layout.tsx renders SectionTabs)
-    pet/  identity/  settings/  todos/
+    pet/  settings/  todos/
   api/v1/          # REST API for mobile/external clients (habits, reflection, session, export)
   api/healthz/     # Public health endpoint for containers/Kubernetes probes
   api/auth/        # NextAuth handlers
