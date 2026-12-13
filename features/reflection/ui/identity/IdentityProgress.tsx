@@ -21,14 +21,14 @@ interface IdentityProgressProps {
   reviews: WeeklyReview[];
   /** All todos; only completed ones linked to an identity are counted. */
   todos?: readonly Todo[];
-  /** Done todos older than the loaded ones, counted per identity by the server. */
+  /** Done todos not loaded on the client, counted per identity by the server. */
   olderTodos?: OlderTodoCounts;
   streak: (habit: Habit) => number;
 }
 
 // A stable empty list, so the memo below doesn't recompute on every render.
 const EMPTY_TODOS: readonly Todo[] = [];
-const NO_OLDER_TODOS: OlderTodoCounts = { counts: {}, before: null };
+const NO_OLDER_TODOS: OlderTodoCounts = {};
 
 const votesLabel = (votes: number) => `${votes} ${votes === 1 ? "vote" : "votes"}`;
 const todosDoneLabel = (count: number) => `${count} ${count === 1 ? "todo" : "todos"} done`;

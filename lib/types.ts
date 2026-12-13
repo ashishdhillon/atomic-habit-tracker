@@ -108,7 +108,11 @@ export interface StoreState {
   deletePet: (petId: string) => Promise<void>;
   /** The user's todos (open, plus recently done). */
   todos: Todo[];
-  /** Read-only: done todos completed before `todoHistoryStart`, counted per identity label. */
+  /**
+   * Done todos NOT loaded in `todos`, counted per identity label. Starts as the
+   * server's count of todos done before `todoHistoryStart`; each todo that
+   * "Load older" brings in is taken off, so no todo is counted twice.
+   */
   olderTodoIdentityCounts: Record<string, number>;
   /** Read-only: the first completion day the snapshot loaded, or null if unknown. */
   todoHistoryStart: string | null;

@@ -37,17 +37,14 @@ export interface IdentityProgress {
 }
 
 /**
- * Done todos completed before the loaded window, already counted per identity
- * by the server. `before` is the first day the loaded todos cover; a loaded
- * todo completed earlier than that (fetched with "Load older") is already in
- * `counts`, so it is not counted twice.
+ * Done todos that are NOT loaded on the client, counted per identity by the
+ * server. When "Load older" brings some of them in, the store subtracts them
+ * here, so every done todo is counted exactly once: either as a loaded todo
+ * or in these counts.
  */
-export interface OlderTodoCounts {
-  counts: Readonly<Record<string, number>>;
-  before: string | null;
-}
+export type OlderTodoCounts = Readonly<Record<string, number>>;
 
-const NO_OLDER_TODOS: OlderTodoCounts = { counts: {}, before: null };
+const NO_OLDER_TODOS: OlderTodoCounts = {};
 
 /** Count of done check-ins in a habit's history, optionally within [from, to]. */
 function countVotes(habit: Habit, from?: string, to?: string): number {
@@ -75,9 +72,9 @@ export function identityOptions(habits: Habit[], selected: readonly string[] = [
  * votes per rolling week for the last `weeks` weeks (ending `today`, matching
  * the weekly review's 7-day window), and the reviews that selected it.
  * Completed todos linked to an identity are counted as `todosDone`; an identity
- * that only appears on todos still gets a card. `older` adds the all-time
- * counts of todos completed before the loaded window, so the totals never
- * shrink as days pass. Identities are ordered by total votes, highest first.
+ * that only appears on todos still gets a card. `older` adds the counts of
+ * done todos that are not loaded, so the totals never shrink as days pass.
+ * Identities are ordered by total votes, highest first.
  */
 export function buildIdentityProgress(
   habits: Habit[],
@@ -91,10 +88,10 @@ export function buildIdentityProgress(
   reviews.forEach((review) => review.identities.forEach((label) => identities.add(label)));
   // Labels are trimmed the same way habit identities are, so ' a runner ' matches 'a runner'.
   const doneTodoLabels = todos
-    .filter((todo) => todo.status === "done" && isInLoadedWindow(todo, older.before))
+    .filter((todo) => todo.status === "done")
     .map((todo) => new Set(todo.identities.map((label) => label.trim()).filter(Boolean)));
   doneTodoLabels.forEach((labels) => labels.forEach((label) => identities.add(label)));
-  Object.entries(older.counts).forEach(([label, count]) => {
+  Object.entries(older).forEach(([label, count]) => {
     if (count > 0) identities.add(label);
   });
 
@@ -117,13 +114,8 @@ export function buildIdentityProgress(
         reviews: reviews
           .filter((review) => review.identities.includes(identity))
           .sort((a, b) => b.weekStartKey.localeCompare(a.weekStartKey)),
-        todosDone: doneTodoLabels.filter((labels) => labels.has(identity)).length + (older.counts[identity] ?? 0),
+        todosDone: doneTodoLabels.filter((labels) => labels.has(identity)).length + (older[identity] ?? 0),
       };
     })
     .sort((a, b) => b.totalVotes - a.totalVotes);
-}
-
-/** A done todo completed on or after `before` (or with no day) belongs to the loaded window. */
-function isInLoadedWindow(todo: Todo, before: string | null): boolean {
-  return !before || !todo.completedOn || todo.completedOn >= before;
 }

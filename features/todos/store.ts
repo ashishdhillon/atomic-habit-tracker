@@ -73,8 +73,7 @@ export function useTodosSlice(
   showToast: ShowToast,
 ): TodosSlice {
   const [todos, setTodosState] = useState<Todo[]>(snapshot.todos ?? []);
-  // Summaries of older history from the server; they never change on the client.
-  const [olderTodoIdentityCounts] = useState<Record<string, number>>(snapshot.olderTodoIdentityCounts ?? {});
+  // Where the loaded done history starts (todos done earlier load on request).
   const [todoHistoryStart] = useState<string | null>(snapshot.todoHistoryStart ?? null);
   // A synchronous mirror of `todos`, so cap checks and rollbacks always see
   // the latest list even when several changes happen before React re-renders.
@@ -86,9 +85,11 @@ export function useTodosSlice(
   }, []);
 
   // "Load older": done todos from before the loaded 30 days, fetched on request.
-  const { hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone } = useOlderDoneTodos({
+  const { hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, olderTodoIdentityCounts } = useOlderDoneTodos({
     historyStart: todoHistoryStart,
     initiallyHasMore: snapshot.hasOlderDoneTodos ?? false,
+    initialIdentityCounts: snapshot.olderTodoIdentityCounts ?? {},
+    todosRef,
     setTodos,
     showToast,
   });

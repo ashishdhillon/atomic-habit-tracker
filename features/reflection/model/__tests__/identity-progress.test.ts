@@ -127,44 +127,40 @@ describe("identity progress: todos done", () => {
   });
 });
 
-describe("identity progress: todos done before the loaded window", () => {
+describe("identity progress: done todos that are not loaded", () => {
   const today = "2030-03-31";
-  const before = "2030-03-01";
 
-  it("adds the server's older counts to the recently loaded done todos", () => {
-    // Given: one recent done runner todo, and 5 older runner todos counted by the server
+  it("adds the server's counts of unloaded todos to the loaded done todos", () => {
+    // Given: one loaded done runner todo, and 5 unloaded runner todos counted by the server
     const todos = [testTodo({ status: "done", completedOn: "2030-03-20", identities: ["a runner"] })];
 
     // When
-    const progress = buildIdentityProgress([habit("r", "a runner")], [], today, 8, todos, {
-      counts: { "a runner": 5 },
-      before,
-    });
+    const progress = buildIdentityProgress([habit("r", "a runner")], [], today, 8, todos, { "a runner": 5 });
 
     // Then: the runner shows all 6, so the total does not shrink as old todos fall out of the window
     expect(progress[0]).toMatchObject({ identity: "a runner", todosDone: 6 });
   });
 
-  it("shows an identity that only appears on older todos", () => {
-    // Given: no habits and no loaded todos for "a writer", but 3 older done todos
+  it("shows an identity that only appears on unloaded todos", () => {
+    // Given: no habits and no loaded todos for "a writer", but 3 unloaded done todos
     // When
-    const progress = buildIdentityProgress([], [], today, 8, [], { counts: { "a writer": 3 }, before });
+    const progress = buildIdentityProgress([], [], today, 8, [], { "a writer": 3 });
 
     // Then: the writer still gets a card with its 3 todos
     expect(progress).toEqual([expect.objectContaining({ identity: "a writer", todosDone: 3, totalVotes: 0 })]);
   });
 
-  it("does not count an older todo twice once it has been loaded with 'Load older'", () => {
-    // Given: an older todo now loaded on the client, which the server count already includes
-    const todos = [testTodo({ status: "done", completedOn: "2030-02-10", identities: ["a runner"] })];
+  it("counts a loaded old todo itself, so reopening it lowers the total", () => {
+    // Given: an old done todo brought in by "Load older" (the store took it off the counts)
+    const old = testTodo({ status: "done", completedOn: "2030-02-10", identities: ["a runner"] });
+    const counts = { "a runner": 2 };
+    const before = buildIdentityProgress([habit("r", "a runner")], [], today, 8, [old], counts)[0].todosDone;
 
-    // When
-    const [progress] = buildIdentityProgress([habit("r", "a runner")], [], today, 8, todos, {
-      counts: { "a runner": 1 },
-      before,
-    });
+    // When: it is reopened
+    const after = buildIdentityProgress([habit("r", "a runner")], [], today, 8, [{ ...old, status: "todo", completedOn: null }], counts)[0]
+      .todosDone;
 
-    // Then: it is counted once
-    expect(progress.todosDone).toBe(1);
+    // Then: the total drops by one
+    expect([before, after]).toEqual([3, 2]);
   });
 });
