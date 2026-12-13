@@ -88,7 +88,7 @@ k8s/local/         # Docker Desktop Kubernetes manifests
 
 ## 3. Routes
 
-Navigation (`components/nav/nav-items.ts`): Today, Habits, Reflect (`/journal` + `/review` tabs), Insights (`/analytics` + `/hall-of-fame` tabs), Pet, and Settings via the avatar; Alt+Shift+key shortcuts. `/reflect` → `/journal` and `/insights` → `/analytics` redirect in `next.config.ts`. Page UI lives in the owning feature's `ui/` folder.
+Navigation (`components/nav/nav-items.ts`): Today, Habits, Todos (`/todos`, sidebar only), Reflect (`/journal` + `/review` tabs), Insights (`/analytics` + `/hall-of-fame` tabs), Pet, and Settings via the avatar; Alt+Shift+key shortcuts. `/reflect` → `/journal` and `/insights` → `/analytics` redirect in `next.config.ts`. Page UI lives in the owning feature's `ui/` folder.
 
 | Route | Screen |
 |---|---|

@@ -9,7 +9,7 @@
 import type { ComponentType } from "react";
 import type { LucideProps } from "lucide-react";
 
-import { IconChart, IconJournal, IconList, IconPet, IconSettings, IconToday } from "@/components/Icons";
+import { IconChart, IconJournal, IconList, IconPet, IconSettings, IconToday, IconTodos } from "@/components/Icons";
 
 export interface NavItem {
   /** Where the item links to (the section's landing page). */
@@ -27,6 +27,8 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Today", icon: IconToday, matches: ["/"], inTabBar: true, shortcut: "T" },
   { href: "/habits", label: "Habits", icon: IconList, matches: ["/habits"], inTabBar: true, shortcut: "H" },
+  // Sidebar only: the mobile tab bar keeps its five core sections. "D" = to-Do (T is Today).
+  { href: "/todos", label: "Todos", icon: IconTodos, matches: ["/todos"], inTabBar: false, shortcut: "D" },
   {
     href: "/journal",
     label: "Reflect",

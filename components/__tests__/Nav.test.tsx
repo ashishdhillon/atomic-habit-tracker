@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe("Nav — information architecture", () => {
-  it("lists the six ADR-0003 destinations in the sidebar", () => {
+  it("lists the six ADR-0003 destinations plus Todos in the sidebar", () => {
     // Given/When: the nav renders
     render(<Nav user={ALICE} />);
 
@@ -82,8 +82,8 @@ describe("Nav — information architecture", () => {
     const hrefs = within(sidebarNav())
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(["/", "/habits", "/journal", "/analytics", "/pet", "/settings"]);
-    for (const name of ["Today", "Habits", "Reflect", "Insights", "Pet", "Settings"]) {
+    expect(hrefs).toEqual(["/", "/habits", "/todos", "/journal", "/analytics", "/pet", "/settings"]);
+    for (const name of ["Today", "Habits", "Todos", "Reflect", "Insights", "Pet", "Settings"]) {
       expect(within(sidebarNav()).getByRole("link", { name: new RegExp(`^${name}`) })).toBeTruthy();
     }
     // And: the retired groups/labels are gone
@@ -104,7 +104,7 @@ describe("Nav — information architecture", () => {
     // Given/When: the nav renders
     render(<Nav user={ALICE} />);
 
-    // Then: the bottom bar has Today, Habits, Reflect, Insights, Pet
+    // Then: the bottom bar has Today, Habits, Reflect, Insights, Pet (Todos is sidebar-only)
     const names = within(tabBar())
       .getAllByRole("link")
       .map((link) => link.textContent);
@@ -141,6 +141,21 @@ describe("Nav — active section", () => {
       .map((link) => link.textContent);
     expect(tabCurrent).toEqual([expected]);
     expect(currentLabels(sidebarNav())).toEqual([expected]);
+  });
+
+  it("marks Todos current in the sidebar only (it has no bottom tab)", () => {
+    // Given: the user is on the Todos page
+    usePathnameMock.mockReturnValue("/todos");
+
+    // When: the nav renders
+    render(<Nav user={ALICE} />);
+
+    // Then: Todos is current in the sidebar and no bottom tab is
+    expect(currentLabels(sidebarNav())).toEqual(["Todos"]);
+    const tabCurrent = within(tabBar())
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(tabCurrent).toHaveLength(0);
   });
 
   it("treats Identity as part of Settings", () => {
@@ -258,7 +273,7 @@ function pressShortcut(key: string, target: Window | HTMLElement = window) {
 }
 
 describe("Nav — keyboard shortcuts", () => {
-  it("maps Alt+Shift section keys to the new IA (T, H, N, R, I, P, comma)", () => {
+  it("maps Alt+Shift section keys to the new IA (T, H, N, D, R, I, P, comma)", () => {
     // Given: the nav is listening for shortcuts
     render(<Nav user={ALICE} />);
 
@@ -266,6 +281,7 @@ describe("Nav — keyboard shortcuts", () => {
       ["t", "/"],
       ["h", "/habits"],
       ["n", "/habits/new"],
+      ["d", "/todos"],
       ["r", "/journal"],
       ["i", "/analytics"],
       ["p", "/pet"],
