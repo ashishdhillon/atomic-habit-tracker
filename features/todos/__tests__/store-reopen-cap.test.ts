@@ -41,7 +41,7 @@ describe("todos store: cap check when reopening", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(reopenTodoAction).mockResolvedValue({ ok: true, todo: { ...done, status: "todo", completedOn: null }, removedNextId: "todo_next" });
-    vi.mocked(moveTodoAction).mockResolvedValue({ ok: true, todo: { ...done, status: "doing", completedOn: null }, removedNextId: "todo_next" });
+    vi.mocked(moveTodoAction).mockResolvedValue({ ok: true, todo: { ...done, status: "doing", completedOn: null }, next: null, removedNextId: "todo_next" });
   });
 
   it("allows reopening at 50 open todos when one of them is this todo's open next occurrence", async () => {

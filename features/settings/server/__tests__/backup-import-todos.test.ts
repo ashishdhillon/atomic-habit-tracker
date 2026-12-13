@@ -21,7 +21,7 @@ function makeDb({
 } = {}) {
   const tx = {
     // The per-user todo lock taken before counting against the caps.
-    $executeRaw: vi.fn(async (..._args: unknown[]) => 0),
+    $executeRaw: vi.fn<(...args: unknown[]) => Promise<number>>(async () => 0),
     habit: {
       findUnique: vi.fn(async () => null),
       // Only the user's habits are returned, filtered by the asked-for ids.
