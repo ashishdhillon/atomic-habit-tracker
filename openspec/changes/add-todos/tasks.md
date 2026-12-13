@@ -28,17 +28,17 @@
 
 ## 3. Client store and /todos List view
 
-- [ ] 3.1 Add the optimistic todos store slice (`createTodo`, `updateTodo`, `moveTodo`, `completeTodo`, `reopenTodo`, `deleteTodo`) with rollback on server error and a client-side cap guard. Verify with store tests.
-- [ ] 3.2 Build `TodoEditor`, a dialog with title, notes, favourite, due date, week, estimate, recurrence, a habit multi-select and an identity multi-select (reusing `IdentityPicker`). Show cap and limit messages. Verify with UI tests in `features/todos/ui/__tests__/`.
-- [ ] 3.3 Build `app/(root)/todos/page.tsx` and `TodosView`, with the List/Board/Week tabs and the List view sections (favourites, overdue, today, upcoming, no date, done). Verify with a page test covering grouping, the overdue badge and the empty state.
-- [ ] 3.4 Add the "Todos" nav item and a free Alt+Shift shortcut to `components/nav/nav-items.ts`. Verify with the nav and shortcut tests.
+- [x] 3.1 Add the optimistic todos store slice (`createTodo`, `updateTodo`, `moveTodo`, `completeTodo`, `reopenTodo`, `deleteTodo`) with rollback on server error and a client-side cap guard. Verify with store tests.
+- [x] 3.2 Build `TodoEditor`, a dialog with title, notes, favourite, due date, week, estimate, recurrence, a habit multi-select and an identity multi-select (reusing `IdentityPicker`). Show cap and limit messages. Verify with UI tests in `features/todos/ui/__tests__/`.
+- [x] 3.3 Build `app/(root)/todos/page.tsx` and `TodosView`, with the List/Board/Week tabs and the List view sections (favourites, overdue, today, upcoming, no date, done). Verify with a page test covering grouping, the overdue badge and the empty state.
+- [x] 3.4 Add the "Todos" nav item and a free Alt+Shift shortcut to `components/nav/nav-items.ts`. Verify with the nav and shortcut tests.
 
 ## 4. Board and Week views with drag and drop
 
-- [ ] 4.1 Add `@dnd-kit/core` and `@dnd-kit/sortable` with `npm install`. Verify that `package.json` and the lockfile update and `npm run typecheck` passes.
-- [ ] 4.2 Build `TodoBoard` (To do / Doing / Done) using dnd-kit with keyboard and pointer sensors and live-region announcements. Load it with `next/dynamic`. Verify with UI tests that drive the "Move to..." menu and the keyboard move.
-- [ ] 4.3 Build `TodoWeek` with Mon-Sun day columns and the "This week" lane; dropping on a day sets the due date. Use the same menu fallback and lazy loading. Verify with UI tests.
-- [ ] 4.4 Run `npm run build && npm run bundle:check`. Verify `/todos` and every other route stays under 230 KB gzip, and that dnd-kit is not in other routes' first load.
+- [x] 4.1 Add `@dnd-kit/core` and `@dnd-kit/sortable` with `npm install`. Verify that `package.json` and the lockfile update and `npm run typecheck` passes.
+- [x] 4.2 Build `TodoBoard` (To do / Doing / Done) using dnd-kit with keyboard and pointer sensors and live-region announcements. Load it with `next/dynamic`. Verify with UI tests that drive the "Move to..." menu and the keyboard move.
+- [x] 4.3 Build `TodoWeek` with Mon-Sun day columns and the "This week" lane; dropping on a day sets the due date. Use the same menu fallback and lazy loading. Verify with UI tests.
+- [x] 4.4 Run `npm run build && npm run bundle:check`. Verify `/todos` and every other route stays under 230 KB gzip, and that dnd-kit is not in other routes' first load.
 
 ## 5. Integrations
 
