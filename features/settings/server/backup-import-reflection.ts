@@ -52,7 +52,8 @@ export async function importWeeklyReviews(tx: Tx, userId: string, data: BackupDa
       wentWell: review.wentWell,
       smallestFix: review.smallestFix,
       identityVote: review.identityVote,
-      identities: review.identities,
+      // Same invariant as saveWeeklyReview: each identity is linked at most once.
+      identities: Array.from(new Set(review.identities)),
     };
     await tx.weeklyReview.upsert({
       where: { userId_weekStartKey: { userId, weekStartKey: review.weekStartKey } },

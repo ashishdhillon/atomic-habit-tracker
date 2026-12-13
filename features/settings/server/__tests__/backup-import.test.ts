@@ -188,4 +188,31 @@ describe("mergeBackup", () => {
     expect(summary.weeklyReviews).toBe(1);
     expect(summary.lessons).toBe(3);
   });
+
+  it("links each weekly-review identity once even if the backup repeats it", async () => {
+    // Given a backup review that lists the same identity twice
+    const { db, tx } = makeDb();
+    const file = envelope({
+      weeklyReviews: [
+        {
+          weekStartKey: "2026-06-01",
+          wentWell: "",
+          smallestFix: "",
+          identityVote: "",
+          identities: ["a reader", "a reader", "a runner"],
+        },
+      ],
+    });
+
+    // When merging
+    await mergeBackup("user_1", file, db as never);
+
+    // Then both upsert branches store the identity list without duplicates
+    const args = (tx.weeklyReview.upsert.mock.calls[0] as unknown[])[0] as {
+      create: { identities: string[] };
+      update: { identities: string[] };
+    };
+    expect(args.create.identities).toEqual(["a reader", "a runner"]);
+    expect(args.update.identities).toEqual(["a reader", "a runner"]);
+  });
 });
