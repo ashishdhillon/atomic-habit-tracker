@@ -1,0 +1,23 @@
+/* TodoDndColumns — column layouts for the Board and Week views. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* Seven days plus the "This week" lane: scroll sideways on small screens. */
+.week {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(180px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+@media (max-width: 767px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

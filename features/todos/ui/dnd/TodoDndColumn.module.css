@@ -1,0 +1,65 @@
+/* TodoDndColumn — a droppable column of cards. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 160px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.over {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.current {
+  border-color: var(--border-strong);
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.caption {
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.count {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  text-align: center;
+}
