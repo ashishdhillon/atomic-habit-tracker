@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { waitForSavedWeeklyReview } from "./helpers";
 
 /**
  * main-flow.spec — end-to-end coverage of the core Atomicly user journeys a
@@ -248,7 +249,8 @@ test.describe("Reflecting with a weekly review", () => {
     await page.getByRole("button", { name: "Next", exact: true }).click();
     // The last step is a multi-select of habit identities plus an optional note.
     await page.getByRole("checkbox", { name: "I am a runner" }).check();
-    await page.getByLabel("Anything to add? (optional)").fill("Someone who runs whatever the weather.");
+    const note = unique("Someone who runs whatever the weather");
+    await page.getByLabel("Anything to add? (optional)").fill(note);
 
     // When: they save the review
     await page.getByRole("button", { name: "Save review" }).click();
@@ -259,11 +261,20 @@ test.describe("Reflecting with a weekly review", () => {
     await expect(page.locator(`text=${reflection}`)).toBeVisible();
     await expect(page.getByRole("region", { name: "This week's review" }).getByText("I am a runner")).toBeVisible();
 
-    // And: the Identity page's Progress tab lists this week's review under that identity.
+    // The save is optimistic, so wait for the server write before a full
+    // navigation reloads the snapshot. The review week starts 6 days ago.
+    const weekStartKey = dayKey(-6);
+    await waitForSavedWeeklyReview(page, weekStartKey, note);
+
+    // And: the Identity page's Progress tab lists this week's review under that
+    // identity. Match this week's exact label because earlier runs may have
+    // left older reviews for the same identity.
+    const [y, mo, d] = weekStartKey.split("-").map(Number);
+    const weekLabel = new Date(y, mo - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     await page.goto("/identity");
     await page.getByRole("tab", { name: "Progress" }).click();
     await expect(
-      page.getByRole("region", { name: "I am a runner" }).getByRole("link", { name: /^Week of/ }),
+      page.getByRole("region", { name: "I am a runner" }).getByRole("link", { name: `Week of ${weekLabel}`, exact: true }),
     ).toBeVisible();
   });
 });
