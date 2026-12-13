@@ -128,8 +128,13 @@ export async function updateTodo(
       const reason = capReason(await loadOpenCounts(tx, userId), { open: false, recurring: true });
       if (reason) return { ok: false, reason };
     }
-    if (data.habitIds && !(await ownsAllHabits(tx, userId, data.habitIds))) {
-      return { ok: false, reason: "invalid_habit" };
+    // Only check habits being newly linked. A link made earlier may point at a
+    // habit that has since been archived; it can stay (or be removed) without
+    // blocking every other edit to the todo.
+    if (data.habitIds) {
+      const alreadyLinked = new Set(existing.habits.map((link) => link.habitId));
+      const added = data.habitIds.filter((habitId) => !alreadyLinked.has(habitId));
+      if (!(await ownsAllHabits(tx, userId, added))) return { ok: false, reason: "invalid_habit" };
     }
 
     const record = await tx.todo.update({

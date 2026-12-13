@@ -153,6 +153,47 @@ describe("todos repository", () => {
       expect(result.ok && result.todo.habitIds).toEqual(["habit_new"]);
     });
 
+    describe("with a link to a habit that was archived later", () => {
+      const seed = () =>
+        createFakeDb({
+          todos: [todoRow({ id: "t", title: "Old title", habits: [{ habitId: "habit_archived" }] })],
+          habits: [
+            { id: "habit_archived", userId: USER, archivedAt: new Date("2030-01-05T00:00:00.000Z") },
+            { id: "habit_live", userId: USER, archivedAt: null },
+          ],
+        });
+
+      it("still saves a title edit that resends the existing links", async () => {
+        // Given: a todo still linked to an archived habit
+        const db = seed();
+        // When: the edit form saves a new title with the unchanged link list
+        const result = await updateTodo(USER, "t", { title: "New title", habitIds: ["habit_archived"] }, db as never);
+        // Then: the edit succeeds and the old link stays
+        expect(result.ok && result.todo).toMatchObject({ title: "New title", habitIds: ["habit_archived"] });
+      });
+
+      it("refuses to newly link a different archived habit", async () => {
+        // Given: a plain todo and an archived habit
+        const db = createFakeDb({
+          todos: [todoRow({ id: "t" })],
+          habits: [{ id: "habit_archived", userId: USER, archivedAt: new Date("2030-01-05T00:00:00.000Z") }],
+        });
+        // When: the archived habit is added as a new link
+        const result = await updateTodo(USER, "t", { habitIds: ["habit_archived"] }, db as never);
+        // Then: it is refused
+        expect(result).toEqual({ ok: false, reason: "invalid_habit" });
+      });
+
+      it("lets the archived link be removed while adding a live habit", async () => {
+        // Given: a todo still linked to an archived habit
+        const db = seed();
+        // When: the archived link is swapped for a live habit
+        const result = await updateTodo(USER, "t", { habitIds: ["habit_live"] }, db as never);
+        // Then: only the live habit is linked
+        expect(result.ok && result.todo.habitIds).toEqual(["habit_live"]);
+      });
+    });
+
     it("refuses to make an 11th open todo recurring", async () => {
       // Given: 10 recurring chores plus one plain open todo
       const db = createFakeDb({ todos: [...openRows(10, 10), todoRow({ id: "plain", position: 20 })] });
