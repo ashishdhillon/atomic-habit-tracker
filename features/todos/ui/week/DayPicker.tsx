@@ -6,7 +6,15 @@ import { useId, useState } from "react";
 import { useStoreContext } from "@/components/StoreProvider";
 import { Button } from "@/components/ui";
 import { useFocusTrap } from "@/components/useFocusTrap";
-import { addScheduledDay, canAddOpen, canPickDays, isOpenStatus, isScheduledOn, removeScheduledDay } from "@/features/todos";
+import {
+  addScheduledDay,
+  canAddOpen,
+  canPickDays,
+  isOpenStatus,
+  isPendingTodo,
+  isScheduledOn,
+  removeScheduledDay,
+} from "@/features/todos";
 import { fmt } from "@/lib/helpers";
 import type { Todo } from "@/lib/types";
 
@@ -45,7 +53,8 @@ export function DayPicker({ day, onClose }: DayPickerProps) {
   // Each todo is locked only while its own change saves, so several can be ticked quickly.
   const toggle = async (todo: Todo) => {
     const patch = isScheduledOn(todo, day) ? removeScheduledDay(todo, day) : addScheduledDay(todo, day);
-    if (!patch || busyIds.has(todo.id)) return;
+    // A todo still being created only has a temporary id the server doesn't know yet.
+    if (!patch || busyIds.has(todo.id) || isPendingTodo(todo)) return;
     setBusyIds((ids) => new Set(ids).add(todo.id));
     await updateTodo(todo.id, patch);
     setBusyIds((ids) => {
@@ -73,13 +82,14 @@ export function DayPicker({ day, onClose }: DayPickerProps) {
             {open.map((todo) => {
               const on = isScheduledOn(todo, day);
               const locked = !canPickDays(todo);
+              const pending = isPendingTodo(todo);
               return (
                 <li key={todo.id}>
                   <button
                     type="button"
                     className={styles.option}
                     aria-pressed={on}
-                    disabled={locked || busyIds.has(todo.id)}
+                    disabled={locked || pending || busyIds.has(todo.id)}
                     onClick={() => void toggle(todo)}
                   >
                     <span className={styles.tick} aria-hidden="true">

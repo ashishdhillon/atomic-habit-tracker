@@ -164,6 +164,21 @@ describe("TodoWeek", () => {
     expect((within(dialog).getByRole("button", { name: /^Bins/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("locks a todo in the day picker while it is still being created", () => {
+    // Given: a todo just typed in, still waiting for the server to give it a real id
+    const updateTodo = vi.fn(async () => true);
+    renderWeek([testTodo({ id: "temp-1", title: "Draft" })], { updateTodo });
+
+    // When: the day picker is opened and the pending todo is clicked
+    fireEvent.click(screen.getByRole("button", { name: "Add a todo to Wed Jan 9" }));
+    const option = within(screen.getByRole("dialog", { name: "Plan Wed Jan 9" })).getByRole("button", { name: /^Draft/ });
+    fireEvent.click(option);
+
+    // Then: it can't be picked yet, so no update is sent for the temporary id
+    expect((option as HTMLButtonElement).disabled).toBe(true);
+    expect(updateTodo).not.toHaveBeenCalled();
+  });
+
   it("adds a brand-new todo straight onto the picked day", async () => {
     // Given: the day picker for Friday
     const createTodo = vi.fn(async () => true);
