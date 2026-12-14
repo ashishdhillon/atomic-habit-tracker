@@ -52,6 +52,22 @@ describe("todos store: placing a card", () => {
     expect(moveTodoAction).not.toHaveBeenCalled();
   });
 
+  it("saves no order and puts the cards back when the edit it waits for fails", async () => {
+    // Given: a, b, c at 0, 1, 2, and a related date edit that will fail
+    const { result } = renderSlice(["a", "b", "c"].map((id, position) => testTodo({ id, position })));
+
+    // When: c is placed above a, gated on that edit
+    let placed: boolean | undefined;
+    await act(async () => {
+      placed = await result.current.placeTodo("c", null, ["c", "a", "b"], Promise.resolve(false));
+    });
+
+    // Then: nothing is saved and the column reads a, b, c again
+    expect(placed).toBe(false);
+    expect(reorderTodosAction).not.toHaveBeenCalled();
+    expect(columnOrder(result.current.todos, "todo")).toEqual(["a", "b", "c"]);
+  });
+
   it("saves the column change first, then the order", async () => {
     // Given: a in To do and d in Doing
     const a = testTodo({ id: "a" });

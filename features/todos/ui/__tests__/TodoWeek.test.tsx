@@ -126,7 +126,29 @@ describe("TodoWeek", () => {
     // Then: Monday is swapped for Wednesday and Friday is kept, and the card is
     // placed straight away (queued behind the edit) rather than after it saves
     expect(updateTodo).toHaveBeenCalledWith("s", { dueDate: TODAY, recurrence: { kind: "dates", dates: [TODAY, "2030-01-11"] } });
-    expect(placeTodo).toHaveBeenCalledWith("s", null, ["s"]);
+    expect(placeTodo).toHaveBeenCalledWith("s", null, ["s"], expect.any(Promise));
+  });
+
+  it("moves a completed specific-days card by its date alone", () => {
+    // Given: a done Monday card from a Monday/Wednesday series
+    const placeTodo = vi.fn(async () => true);
+    const updateTodo = vi.fn(async () => true);
+    const done = testTodo({
+      id: "d",
+      title: "Done stretch",
+      status: "done",
+      completedOn: MONDAY,
+      dueDate: MONDAY,
+      recurrence: { kind: "dates", dates: [MONDAY, TODAY] },
+    });
+    renderWeek([done], { placeTodo, updateTodo });
+
+    // When: it is moved to Friday, past Wednesday
+    moveVia("Done stretch", "Fri Jan 11");
+
+    // Then: it is not refused and its series is left alone
+    expect(updateTodo).not.toHaveBeenCalled();
+    expect(placeTodo).toHaveBeenCalledWith("d", { dueDate: "2030-01-11" }, expect.any(Array));
   });
 
   it("refuses to drag a picked day past another day still to do", () => {

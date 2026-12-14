@@ -56,21 +56,22 @@ export function TodoWeek({ todos, today, habits, onEdit }: TodoWeekProps) {
 
   // A card that stays in its column is only reordered; otherwise its date changes too.
   // A "specific days" todo swaps just the dragged day, so the rest of its series stays.
+  // A done card is history: its open successor carries the series, so it just takes the new date.
   const onMove = async (todo: Todo, drop: { columnId: string; orderedIds: string[]; changedColumn: boolean }) => {
     const dueDate = drop.columnId === UNSCHEDULED_ID ? null : drop.columnId;
-    if (drop.changedColumn && dueDate && passesOpenDay(todo, dueDate)) {
+    const series = drop.changedColumn && dueDate && todo.status !== "done";
+    if (series && passesOpenDay(todo, dueDate)) {
       // Jumping over another unfinished day would land the card on that day instead.
       showToast("Can't move past another planned day", "Take that day off first, or move this one a day at a time.");
       return false;
     }
-    const seriesMove = drop.changedColumn && dueDate ? moveScheduledDay(todo, dueDate) : null;
+    const seriesMove = series ? moveScheduledDay(todo, dueDate) : null;
     if (seriesMove) {
       // Both are queued right now, in this order, so the placement saves after the date
       // change and a quick reorder made while it saves is never overwritten by this one.
+      // The placement is gated on the edit: if the date change fails, the order is not saved.
       const saving = updateTodo(todo.id, seriesMove);
-      const placing = placeTodo(todo.id, null, drop.orderedIds);
-      const [saved, placed] = await Promise.all([saving, placing]);
-      return saved && placed;
+      return placeTodo(todo.id, null, drop.orderedIds, saving);
     }
     return placeTodo(todo.id, drop.changedColumn ? { dueDate } : null, drop.orderedIds);
   };
