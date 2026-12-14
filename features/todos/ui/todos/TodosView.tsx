@@ -1,17 +1,18 @@
 "use client";
 
-import { ListTodo, Plus } from "lucide-react";
+import { ListTodo } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
-import { Button, Card, EmptyState, PageHeader, Skeleton, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
+import { Card, EmptyState, PageHeader, Skeleton, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
 import { canAddOpen, MAX_OPEN_TODOS } from "@/features/todos";
 import { todayKey } from "@/lib/helpers";
 import { clientLogger } from "@/lib/logger-client";
 import type { Todo } from "@/lib/types";
 
 import { TodoEditor } from "../editor/TodoEditor";
+import { QuickAdd } from "./QuickAdd";
 import { TodoList } from "./TodoList";
 import styles from "./TodosView.module.css";
 
@@ -35,17 +36,18 @@ const TodoWeek = dynamic(() => import("../week/TodoWeek").then((mod) => mod.Todo
   loading: ViewLoading,
 });
 
-/** Which todo the editor is open for: "new", an existing todo, or closed (null). */
-type EditorTarget = "new" | Todo | null;
 
 /**
  * TodosView — the /todos page: one-off and repeating tasks that support your
  * habits. The List tab groups them by when they are due; Board sorts them by
  * status (To do / Doing / Done) and Week lays them out over this week.
+ *
+ * New todos are added from the one-line box at the top: just a title. Dates,
+ * repeats, notes and links are set afterwards from the todo's Edit dialog.
  */
 export function TodosView() {
-  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone } = useStoreContext();
-  const [editing, setEditing] = useState<EditorTarget>(null);
+  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, createTodo } = useStoreContext();
+  const [editing, setEditing] = useState<Todo | null>(null);
   const today = todayKey();
   const canAdd = canAddOpen(todos);
 
@@ -53,19 +55,14 @@ export function TodosView() {
     clientLogger.info("Page viewed", { page: "todos" });
   }, []);
 
-  const addButton = (
-    <Button variant="primary" icon={<Plus />} disabled={!canAdd} onClick={() => setEditing("new")}>
-      New todo
-    </Button>
-  );
 
   return (
     <div className={styles.page}>
       <PageHeader
         title="Todos"
         subtitle="Small tasks that move your habits and identity forward."
-        actions={addButton}
       />
+      <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title) => createTodo({ title })} />
       {!canAdd ? (
         <p className={styles.capNote} role="status">
           You have {MAX_OPEN_TODOS} open todos. Finish or delete one to add more.
@@ -78,9 +75,8 @@ export function TodosView() {
           <EmptyState
             icon={<ListTodo strokeWidth={1.75} />}
             title="No todos yet"
-            action={addButton}
           >
-            Add a small task, link it to a habit, and tick it off when it&apos;s done.
+            Type a small task in the box above and press Enter. Open it later to add a date or link a habit.
           </EmptyState>
         </Card>
       ) : (
@@ -108,7 +104,7 @@ export function TodosView() {
         </Tabs>
       )}
 
-      {editing ? <TodoEditor todo={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? <TodoEditor todo={editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
 }
