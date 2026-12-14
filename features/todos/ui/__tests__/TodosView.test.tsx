@@ -115,6 +115,33 @@ describe("TodosView list", () => {
     expect(box.value).toBe("Second");
   });
 
+  it("lists a title that failed while another was being typed, with a retry", async () => {
+    // Given: the first save will fail, the retry will succeed
+    let finish: (ok: boolean) => void = () => {};
+    const createTodo = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => (finish = resolve)))
+      .mockResolvedValueOnce(true);
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "First" } });
+    fireEvent.submit(box.closest("form")!);
+
+    // When: a second title is typed and then the first save fails
+    fireEvent.change(box, { target: { value: "Second" } });
+    await act(async () => finish(false));
+
+    // Then: the typing is kept and the lost title is listed with a Retry
+    expect(box.value).toBe("Second");
+    const failed = screen.getByRole("list", { name: "Todos not saved" });
+    expect(within(failed).getByText(/First/)).toBeTruthy();
+
+    // When: Retry is pressed / Then: it is sent again and leaves the list
+    await act(async () => fireEvent.click(within(failed).getByRole("button", { name: /Retry/ })));
+    expect(createTodo).toHaveBeenLastCalledWith({ title: "First" });
+    expect(screen.queryByRole("list", { name: "Todos not saved" })).toBeNull();
+  });
+
   it("groups todos into favourites, overdue, today, upcoming, no date and a collapsed done section", () => {
     // Given: one todo for each section
     const todos: Todo[] = [

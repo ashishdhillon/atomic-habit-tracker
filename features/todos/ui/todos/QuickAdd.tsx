@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { Button, Input } from "@/components/ui";
 import { TITLE_MAX } from "@/features/todos";
@@ -23,20 +23,40 @@ interface QuickAddProps {
  * QuickAdd — the one-line "type a title and press Enter" box for new todos.
  * Only the title is asked for; dates, repeats, habits and notes are set
  * later from the todo's Edit dialog, so adding stays quick. The box clears
- * as soon as a title is sent, so several todos can be typed back to back; if a
- * save fails, the title is put back (unless something new was typed meanwhile).
+ * as soon as a title is sent, so several todos can be typed back to back. If a
+ * save fails, the title is put back in the box when it is empty; otherwise
+ * (the user is already typing the next one) it is listed under the box with a
+ * Retry button, so no failed title is lost or overwrites what is being typed.
  */
 export function QuickAdd({ label, placeholder = "Add a todo...", onAdd, disabled = false, autoFocus }: QuickAddProps) {
   const [title, setTitle] = useState("");
+  const [failed, setFailed] = useState<Array<{ id: number; title: string }>>([]);
+  // What is in the box right now, readable after an await (state would be stale there).
+  const typed = useRef("");
+  const nextId = useRef(0);
   const trimmed = title.trim();
   const tooLong = trimmed.length > TITLE_MAX;
+
+  const type = (value: string) => {
+    typed.current = value;
+    setTitle(value);
+  };
+
+  const keepFailed = (failedTitle: string) => {
+    if (!typed.current.trim()) type(failedTitle);
+    else setFailed((list) => [...list, { id: (nextId.current += 1), title: failedTitle }]);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!trimmed || tooLong || disabled) return;
-    setTitle("");
-    const saved = await onAdd(trimmed);
-    if (!saved) setTitle((current) => current || trimmed);
+    type("");
+    if (!(await onAdd(trimmed))) keepFailed(trimmed);
+  };
+
+  const retry = async (item: { id: number; title: string }) => {
+    setFailed((list) => list.filter((entry) => entry.id !== item.id));
+    if (!(await onAdd(item.title))) keepFailed(item.title);
   };
 
   return (
@@ -50,7 +70,7 @@ export function QuickAdd({ label, placeholder = "Add a todo...", onAdd, disabled
         disabled={disabled}
         autoFocus={autoFocus}
         aria-invalid={tooLong || undefined}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => type(event.target.value)}
       />
       <Button type="submit" variant="primary" icon={<Plus />} disabled={disabled || !trimmed || tooLong}>
         Add
@@ -59,6 +79,18 @@ export function QuickAdd({ label, placeholder = "Add a todo...", onAdd, disabled
         <p className={styles.error} role="alert">
           Keep the title to {TITLE_MAX} characters or fewer.
         </p>
+      ) : null}
+      {failed.length > 0 ? (
+        <ul className={styles.failed} aria-label="Todos not saved">
+          {failed.map((item) => (
+            <li key={item.id} className={styles.failedItem}>
+              <span className={styles.failedTitle}>Not saved: {item.title}</span>
+              <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => void retry(item)}>
+                Retry
+              </Button>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </form>
   );
