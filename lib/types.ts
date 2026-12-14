@@ -132,9 +132,11 @@ export interface StoreState {
   moveTodo: (id: string, move: TodoMove) => Promise<boolean>;
   /**
    * Board/Week placement: apply `move` (or none when the card stayed in its
-   * column), then renumber the target column to `orderedIds`.
+   * column), then renumber the target column to `orderedIds`. When `after` is
+   * given (a related edit already queued), nothing is saved and the cards go
+   * back unless it succeeds.
    */
-  placeTodo: (id: string, move: TodoMove | null, orderedIds: string[]) => Promise<boolean>;
+  placeTodo: (id: string, move: TodoMove | null, orderedIds: string[], after?: Promise<boolean>) => Promise<boolean>;
   completeTodo: (id: string) => Promise<boolean>;
   reopenTodo: (id: string, status?: "todo" | "doing") => Promise<boolean>;
   deleteTodo: (id: string) => Promise<boolean>;
@@ -217,12 +219,14 @@ export type TodoStatus = "todo" | "doing" | "done";
 /**
  * How a recurring todo (a "chore") repeats. Weekdays use JavaScript's
  * numbering: 0 = Sunday ... 6 = Saturday. Monthly days past the end of a short
- * month fall on that month's last day.
+ * month fall on that month's last day. "dates" is a hand-picked set of
+ * calendar days (YYYY-MM-DD, sorted): the series ends after the last one.
  */
 export type TodoRecurrence =
   | { kind: "daily" }
   | { kind: "weekly"; weekdays: number[] }
-  | { kind: "monthly"; day: number };
+  | { kind: "monthly"; day: number }
+  | { kind: "dates"; dates: string[] };
 
 /**
  * A personal todo. Dates are `YYYY-MM-DD` day keys; `weekOf` is the Monday of

@@ -2,6 +2,7 @@
 
 import { Field, Input, Select } from "@/components/ui";
 
+import { DateCalendar } from "./DateCalendar";
 import styles from "./TodoEditor.module.css";
 import { WEEKDAY_CHOICES, type RecurrenceKind, type TodoFormErrors, type TodoFormState } from "./todo-form";
 
@@ -12,9 +13,10 @@ interface RecurrenceFieldsProps {
 }
 
 /**
- * RecurrenceFields — "Repeats": none, daily, weekly (pick the weekdays) or
- * monthly (pick the day of the month). Weekdays are native checkboxes styled
- * as chips so keyboard and screen readers work without extra code.
+ * RecurrenceFields — "Repeats": none, on specific days (pick them on a
+ * calendar), daily, weekly (pick the weekdays) or monthly (pick the day of
+ * the month). Weekdays are native checkboxes styled as chips so keyboard and
+ * screen readers work without extra code.
  */
 export function RecurrenceFields({ form, errors, onChange }: RecurrenceFieldsProps) {
   const toggleWeekday = (day: number) =>
@@ -27,14 +29,36 @@ export function RecurrenceFields({ form, errors, onChange }: RecurrenceFieldsPro
       <Field label="Repeats" error={errors.recurrence} hint="A repeating todo comes back after you finish it.">
         <Select
           value={form.recurrenceKind}
-          onChange={(event) => onChange({ recurrenceKind: event.target.value as RecurrenceKind })}
+          onChange={(event) => {
+            const recurrenceKind = event.target.value as RecurrenceKind;
+            // Switching to "On specific days" starts from the current due date, if any.
+            const seed = recurrenceKind === "dates" && form.dates.length === 0 && form.dueDate ? { dates: [form.dueDate] } : {};
+            onChange({ recurrenceKind, ...seed });
+          }}
         >
           <option value="none">Does not repeat</option>
+          <option value="dates">On specific days</option>
           <option value="daily">Every day</option>
           <option value="weekly">Every week</option>
           <option value="monthly">Every month</option>
         </Select>
       </Field>
+
+      {form.recurrenceKind === "dates" ? (
+        <fieldset className={styles.chipGroup}>
+          <legend className={styles.legend}>Do it on</legend>
+          <DateCalendar
+            value={form.dates}
+            onChange={(dates) => onChange({ dates })}
+            errorId={errors.dates ? "todo-dates-error" : undefined}
+          />
+          {errors.dates ? (
+            <p id="todo-dates-error" className={styles.error} role="alert">
+              {errors.dates}
+            </p>
+          ) : null}
+        </fieldset>
+      ) : null}
 
       {form.recurrenceKind === "weekly" ? (
         <fieldset className={styles.chipGroup} aria-describedby={errors.weekdays ? "todo-weekdays-error" : undefined}>

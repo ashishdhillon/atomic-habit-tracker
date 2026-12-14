@@ -1,0 +1,107 @@
+/* DateCalendar — the month grid for "On specific days". */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* "Every day this week" / "Weekdays this week" / "Clear". */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Previous month, month name, next month. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.month {
+  font-weight: 600;
+}
+.nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.nav:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Seven equal columns, Monday first. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.weekday {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* One day: a round-cornered toggle, filled with the accent colour when picked. */
+.day {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.day:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.day[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.day:disabled {
+  color: var(--text-subtle);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.nav:focus-visible,
+.day:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Days from the previous or next month are dimmed. */
+.outside {
+  color: var(--text-subtle);
+}
+
+/* Today gets an outline so it is easy to find. */
+.today {
+  border-color: var(--primary);
+}
+
+.summary {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+}
+
+/* On narrow phones the dialog's padding leaves about 39px per day, under the
+   44px touch target. Drop the gaps and let the grid use most of the card's
+   side padding (it stays inside the card, so nothing scrolls sideways):
+   375px wide gives about 47px per day. */
+@media (max-width: 420px) {
+  .grid {
+    gap: 0;
+    margin-inline: -16px;
+  }
+}

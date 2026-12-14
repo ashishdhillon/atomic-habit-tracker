@@ -1,11 +1,13 @@
 "use client";
 
 import { Pencil, Sprout, Star, Trash2 } from "lucide-react";
+import { useState } from "react";
 
 import { IconButton } from "@/components/ui";
 import { isPendingTodo, isRecurring } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
 
+import { DeleteRepeatingDialog } from "./DeleteRepeatingDialog";
 import styles from "./TodoRow.module.css";
 import { TodoMeta } from "./TodoMeta";
 import { useTodoActions } from "./useTodoActions";
@@ -21,12 +23,16 @@ interface TodoRowProps {
  * TodoRow — one todo in the List view: a tick box to finish it, the title and
  * its facts, and buttons to favourite, edit or delete it. An open recurring
  * todo also offers "Turn into habit", which opens the new-habit wizard
- * pre-filled from it. While a new todo is still being saved its buttons are disabled.
+ * pre-filled from it. Deleting an open repeating todo asks whether to delete
+ * only this one or this and all future ones. While a new todo is still being
+ * saved its buttons are disabled.
  */
 export function TodoRow({ todo, today, habits, onEdit }: TodoRowProps) {
-  const { toggleDone, toggleFavorite, remove } = useTodoActions();
+  const { toggleDone, toggleFavorite, remove, removeOccurrence, removeSeries } = useTodoActions();
+  const [askingDelete, setAskingDelete] = useState(false);
   const pending = isPendingTodo(todo);
   const done = todo.status === "done";
+  const repeats = isRecurring(todo) && !done;
 
   return (
     <li className={[styles.row, done ? styles.done : ""].filter(Boolean).join(" ")} aria-busy={pending || undefined}>
@@ -53,7 +59,7 @@ export function TodoRow({ todo, today, habits, onEdit }: TodoRowProps) {
           disabled={pending}
           onClick={() => void toggleFavorite(todo)}
         />
-        {isRecurring(todo) && !done && !pending ? (
+        {repeats && !pending ? (
           <IconButton
             aria-label={`Turn "${todo.title}" into a habit`}
             icon={<Sprout />}
@@ -65,9 +71,17 @@ export function TodoRow({ todo, today, habits, onEdit }: TodoRowProps) {
           aria-label={`Delete "${todo.title}"`}
           icon={<Trash2 />}
           disabled={pending}
-          onClick={() => void remove(todo)}
+          onClick={() => (repeats ? setAskingDelete(true) : void remove(todo))}
         />
       </div>
+      {askingDelete ? (
+        <DeleteRepeatingDialog
+          todo={todo}
+          onDeleteOne={removeOccurrence}
+          onDeleteAll={removeSeries}
+          onClose={() => setAskingDelete(false)}
+        />
+      ) : null}
     </li>
   );
 }

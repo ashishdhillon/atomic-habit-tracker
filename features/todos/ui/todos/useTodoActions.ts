@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
+import { skipOccurrence } from "@/features/todos";
 import type { Todo } from "@/lib/types";
 
 /**
@@ -32,5 +33,20 @@ export function useTodoActions() {
     [deleteTodo],
   );
 
-  return { toggleDone, toggleFavorite, remove };
+  /**
+   * "Delete only this one" for a repeating todo: skip to its next day and keep
+   * the series. When there is no next day left, the todo is deleted instead.
+   */
+  const removeOccurrence = useCallback(
+    (todo: Todo) => {
+      const patch = skipOccurrence(todo);
+      return patch ? updateTodo(todo.id, patch) : deleteTodo(todo.id);
+    },
+    [updateTodo, deleteTodo],
+  );
+
+  /** "Delete this and all future": removes the open todo; finished days stay in history. */
+  const removeSeries = useCallback((todo: Todo) => deleteTodo(todo.id), [deleteTodo]);
+
+  return { toggleDone, toggleFavorite, remove, removeOccurrence, removeSeries };
 }

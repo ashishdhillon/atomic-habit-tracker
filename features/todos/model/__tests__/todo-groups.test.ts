@@ -170,7 +170,6 @@ describe("todo Week view columns", () => {
     expect(week.days.map((day) => day.date)).toEqual([
       "2030-01-07", "2030-01-08", "2030-01-09", "2030-01-10", "2030-01-11", "2030-01-12", "2030-01-13",
     ]);
-    expect(week.thisWeek).toEqual([]);
   });
 
   it("uses the week that ends on Sunday when today is Sunday", () => {
@@ -196,46 +195,61 @@ describe("todo Week view columns", () => {
     expect(ids(week.days[6].todos)).toEqual(["sun"]);
   });
 
-  it("puts an undated todo allocated to this week in the 'This week' lane (spec: allocate to this week)", () => {
-    // Given: an undated todo allocated to this Monday's week
-    const todo = testTodo({ id: "wk", weekOf: THIS_MONDAY });
+  it("lists every open todo without a due date as unscheduled, whatever its week", () => {
+    // Given: undated todos with and without a week allocation, plus a done undated one
+    const todos = [
+      testTodo({ id: "loose", position: 2 }),
+      testTodo({ id: "wk", weekOf: THIS_MONDAY, position: 1 }),
+      testTodo({ id: "done", status: "done", completedOn: "2030-01-02" }),
+    ];
 
     // When: the week is built
-    const week = groupForWeek([todo], TODAY);
+    const week = groupForWeek(todos, TODAY);
 
-    // Then: it is in the lane and under no specific day
-    expect(ids(week.thisWeek)).toEqual(["wk"]);
+    // Then: the open ones wait in Unscheduled (by position) and sit under no day
+    expect(ids(week.unscheduled)).toEqual(["wk", "loose"]);
     expect(week.days.every((day) => day.todos.length === 0)).toBe(true);
   });
 
-  it("shows a todo allocated to this week under its day when its due date is in the week", () => {
-    // Given: a todo allocated to this week and due on Friday
-    const todo = testTodo({ id: "fri", weekOf: THIS_MONDAY, dueDate: "2030-01-11" });
-    // When / Then: it appears in Friday's column, not the lane
-    const week = groupForWeek([todo], TODAY);
-    expect(ids(week.days[4].todos)).toEqual(["fri"]);
-    expect(week.thisWeek).toEqual([]);
-  });
-
-  it("keeps a this-week allocation in the lane when its due date is outside the week", () => {
-    // Given: a todo allocated to this week but due next month
-    const todo = testTodo({ id: "lane", weekOf: THIS_MONDAY, dueDate: "2030-02-01" });
-    // When / Then: it is shown in the lane
-    expect(ids(groupForWeek([todo], TODAY).thisWeek)).toEqual(["lane"]);
-  });
-
-  it("leaves out todos from other weeks and undated todos with no allocation", () => {
-    // Given: a todo due next week, one allocated to next week, and one with no date or week
-    const todos = [
-      testTodo({ id: "next", dueDate: "2030-01-14" }),
-      testTodo({ id: "next-week", weekOf: "2030-01-14" }),
-      testTodo({ id: "loose" }),
-    ];
+  it("leaves out todos dated in other weeks", () => {
+    // Given: todos due next week and last month
+    const todos = [testTodo({ id: "next", dueDate: "2030-01-14" }), testTodo({ id: "old", dueDate: "2029-12-01" })];
     // When: the week is built
     const week = groupForWeek(todos, TODAY);
     // Then: none of them is shown
-    expect(week.thisWeek).toEqual([]);
+    expect(week.unscheduled).toEqual([]);
     expect(week.days.flatMap((day) => day.todos)).toEqual([]);
+  });
+
+  it("previews the later days of a todo scheduled on specific days (no duplicate rows)", () => {
+    // Given: one open todo picked for Monday, Wednesday and next Monday
+    const todo = testTodo({
+      id: "gym",
+      dueDate: "2030-01-07",
+      recurrence: { kind: "dates", dates: ["2030-01-07", "2030-01-09", "2030-01-14"] },
+    });
+
+    // When: the week is built
+    const week = groupForWeek([todo], TODAY);
+
+    // Then: the real card is on Monday and Wednesday shows an upcoming preview
+    expect(ids(week.days[0].todos)).toEqual(["gym"]);
+    expect(ids(week.days[2].upcoming)).toEqual(["gym"]);
+    expect(week.days.filter((day) => day.upcoming.length > 0)).toHaveLength(1);
+  });
+
+  it("previews a daily todo on the rest of the week but not a finished one", () => {
+    // Given: an open daily todo due Friday and a done daily todo from Monday
+    const todos = [
+      testTodo({ id: "daily", dueDate: "2030-01-11", recurrence: { kind: "daily" } }),
+      testTodo({ id: "old", dueDate: "2030-01-07", status: "done", completedOn: "2030-01-07", recurrence: { kind: "daily" } }),
+    ];
+
+    // When: the week is built
+    const week = groupForWeek(todos, TODAY);
+
+    // Then: Saturday and Sunday preview the open one only
+    expect(week.days.map((day) => ids(day.upcoming))).toEqual([[], [], [], [], [], ["daily"], ["daily"]]);
   });
 
   it("orders cards within a day by position", () => {
@@ -260,15 +274,5 @@ describe("todo Week view columns", () => {
     const day = groupForWeek(todos, TODAY).days[2];
     // Then: done positions never mix into the open order
     expect(ids(day.todos)).toEqual(["open_1", "open_2", "done_new", "done_old"]);
-  });
-
-  it("puts done cards after open ones in the This week lane too", () => {
-    // Given: a done and an open card allocated to this week
-    const todos = [
-      testTodo({ id: "done", weekOf: THIS_MONDAY, status: "done", completedOn: "2030-01-02", position: 0 }),
-      testTodo({ id: "open", weekOf: THIS_MONDAY, position: 5 }),
-    ];
-    // When / Then
-    expect(ids(groupForWeek(todos, TODAY).thisWeek)).toEqual(["open", "done"]);
   });
 });

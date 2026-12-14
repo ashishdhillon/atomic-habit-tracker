@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StoreContextProvider } from "@/components/StoreProvider";
@@ -18,8 +18,8 @@ vi.mock("../week/TodoWeek", () => ({
 
 /**
  * Component tests for the /todos page List view: todos are grouped into the
- * right sections, late todos are flagged, the empty state invites a first
- * todo, and the row buttons call the store.
+ * right sections, late todos are flagged, a todo is added from just its
+ * title, and the row buttons (including deleting a repeating todo) call the store.
  */
 
 // Wednesday 9 January 2030, midday local time.
@@ -61,9 +61,85 @@ describe("TodosView list", () => {
     // Given / When: the user has no todos
     renderView({ todos: [] });
 
-    // Then: the empty state invites them to add one
+    // Then: the empty state invites them to type one into the quick-add box
     expect(screen.getByRole("heading", { name: "No todos yet" })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "New todo" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("textbox", { name: "New todo title" })).toBeTruthy();
+  });
+
+  it("adds a todo from just a title and clears the box for the next one", async () => {
+    // Given: the page with an empty quick-add box
+    const createTodo = vi.fn(async () => true);
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
+
+    // When: a title is typed and Enter is pressed (the form submits)
+    fireEvent.change(box, { target: { value: "  Book dentist  " } });
+    fireEvent.submit(box.closest("form")!);
+
+    // Then: only the trimmed title is sent, no editor opens, and the box is emptied
+    await vi.waitFor(() => expect(box.value).toBe(""));
+    expect(createTodo).toHaveBeenCalledWith({ title: "Book dentist" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the typed title when saving fails", async () => {
+    // Given: a store that refuses the new todo
+    const createTodo = vi.fn(async () => false);
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+
+    // When: a title is submitted
+    fireEvent.change(box, { target: { value: "Book dentist" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    // Then: the title is put back so the user can try again
+    await vi.waitFor(() => expect(box.value).toBe("Book dentist"));
+    expect(createTodo).toHaveBeenCalled();
+  });
+
+  it("keeps a second title typed while the first is still saving", async () => {
+    // Given: a slow store, and a first todo already sent
+    let finish: (ok: boolean) => void = () => {};
+    const createTodo = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "First" } });
+    fireEvent.submit(box.closest("form")!);
+
+    // When: the next title is typed before the first save finishes, then the save completes
+    fireEvent.change(box, { target: { value: "Second" } });
+    await act(async () => finish(true));
+
+    // Then: the second title is still in the box, ready to add
+    expect(box.value).toBe("Second");
+  });
+
+  it("lists a title that failed while another was being typed, with a retry", async () => {
+    // Given: the first save will fail, the retry will succeed
+    let finish: (ok: boolean) => void = () => {};
+    const createTodo = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => (finish = resolve)))
+      .mockResolvedValueOnce(true);
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "First" } });
+    fireEvent.submit(box.closest("form")!);
+
+    // When: a second title is typed and then the first save fails
+    fireEvent.change(box, { target: { value: "Second" } });
+    await act(async () => finish(false));
+
+    // Then: the typing is kept and the lost title is listed with a Retry
+    expect(box.value).toBe("Second");
+    const failed = screen.getByRole("list", { name: "Todos not saved" });
+    expect(within(failed).getByText(/First/)).toBeTruthy();
+
+    // When: Retry is pressed / Then: it is sent again and leaves the list
+    await act(async () => fireEvent.click(within(failed).getByRole("button", { name: /Retry/ })));
+    expect(createTodo).toHaveBeenLastCalledWith({ title: "First" });
+    expect(screen.queryByRole("list", { name: "Todos not saved" })).toBeNull();
   });
 
   it("groups todos into favourites, overdue, today, upcoming, no date and a collapsed done section", () => {
@@ -170,6 +246,36 @@ describe("TodosView list", () => {
     expect(updateTodo).toHaveBeenCalledWith("a", { favorite: true });
   });
 
+  it("asks whether to delete only this one or all future ones for a repeating todo", async () => {
+    // Given: a weekly todo due Wednesday
+    const deleteTodo = vi.fn(async () => true);
+    const updateTodo = vi.fn(async () => true);
+    const confirm = vi.spyOn(window, "confirm");
+    renderView({
+      deleteTodo,
+      updateTodo,
+      todos: [testTodo({ id: "r", title: "Bins", dueDate: "2030-01-09", recurrence: { kind: "weekly", weekdays: [3] } })],
+    });
+
+    // When: Delete is pressed, then "Only this one"
+    fireEvent.click(screen.getByRole("button", { name: 'Delete "Bins"' }));
+    const dialog = screen.getByRole("dialog", { name: /Delete .Bins/ });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Only this one" }));
+
+    // Then: the series is kept and simply moves on to next Wednesday; no browser confirm is used
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(updateTodo).toHaveBeenCalledWith("r", { dueDate: "2030-01-16", weekOf: null });
+    expect(deleteTodo).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+
+    // When: Delete is pressed again, then "This and all future"
+    fireEvent.click(screen.getByRole("button", { name: 'Delete "Bins"' }));
+    fireEvent.click(screen.getByRole("button", { name: "This and all future" }));
+
+    // Then: the todo is deleted
+    await vi.waitFor(() => expect(deleteTodo).toHaveBeenCalledWith("r"));
+  });
+
   it("deletes only after the user confirms", () => {
     // Given: a todo and a user who first cancels, then confirms
     const deleteTodo = vi.fn(async () => true);
@@ -194,14 +300,9 @@ describe("TodosView list", () => {
     expect((screen.getByRole("button", { name: 'Delete "Saving"' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("opens the editor for a new todo and for an existing one", () => {
+  it("opens the editor for an existing todo", () => {
     // Given: one todo
     renderView({ todos: [testTodo({ id: "a", title: "Stretch" })] });
-
-    // When / Then: New todo opens an empty editor
-    fireEvent.click(screen.getByRole("button", { name: "New todo" }));
-    expect(screen.getByRole("dialog", { name: "New todo" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     // When / Then: Edit opens it filled in
     fireEvent.click(screen.getByRole("button", { name: 'Edit "Stretch"' }));
@@ -225,12 +326,14 @@ describe("TodosView list", () => {
     expect(screen.queryByRole("link", { name: 'Turn "Old chore" into a habit' })).toBeNull();
   });
 
-  it("disables New todo at 50 open todos and says why", () => {    // Given / When: 50 open todos
+  it("disables quick add at 50 open todos and says why", () => {
+    // Given / When: 50 open todos
     const todos = Array.from({ length: 50 }, (_, index) => testTodo({ id: `t${index}`, title: `Task ${index}` }));
     renderView({ todos });
 
     // Then: adding is blocked with an explanation
-    expect((screen.getByRole("button", { name: "New todo" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole("status").textContent).toMatch(/50 open todos/);
   });
 });

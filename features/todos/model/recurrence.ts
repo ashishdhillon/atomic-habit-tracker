@@ -23,11 +23,13 @@ export function isRecurring(todo: { recurrence: TodoRecurrence | null | undefine
  *   last day (31st -> Feb 28/29), and the series returns to the requested day
  *   afterwards (31st -> Feb 28 -> Mar 31). If the requested day is still ahead
  *   in the current month, that date is used.
+ * - dates: the first picked day after `fromDueDate`, or null when none is
+ *   left (the series has ended).
  *
  * Throws a RangeError for input that validation should already have rejected:
  * a bad date, a weekly rule with no valid weekday, or a monthly day outside 1-31.
  */
-export function nextDueDate(recurrence: TodoRecurrence, fromDueDate: string): string {
+export function nextDueDate(recurrence: TodoRecurrence, fromDueDate: string): string | null {
   switch (recurrence.kind) {
     case "daily":
       return addDays(fromDueDate, 1);
@@ -35,7 +37,30 @@ export function nextDueDate(recurrence: TodoRecurrence, fromDueDate: string): st
       return nextWeekly(recurrence.weekdays, fromDueDate);
     case "monthly":
       return nextMonthly(recurrence.day, fromDueDate);
+    case "dates":
+      // Validates the date as a side effect (throws on a bad key), like the other rules.
+      weekdayOf(fromDueDate);
+      return [...recurrence.dates].sort().find((date) => date > fromDueDate) ?? null;
   }
+}
+
+/**
+ * Every day from `firstDue` onwards that falls inside `start`..`end`
+ * (inclusive), following the repeat rule. Used to show the upcoming
+ * occurrences of a repeating todo on the Week view before they exist as rows.
+ */
+export function occurrencesBetween(recurrence: TodoRecurrence, firstDue: string, start: string, end: string): string[] {
+  const days: string[] = [];
+  // Every rule depends only on the day it starts from, so a long-overdue todo
+  // jumps straight to its first occurrence on or after `start` instead of
+  // walking through every missed day (which could exhaust the guard below).
+  let day: string | null = firstDue < start ? nextDueDate(recurrence, addDays(start, -1)) : firstDue;
+  // From there a week holds at most seven days, and a "dates" list is capped, so this stays short.
+  for (let guard = 0; day !== null && day <= end && guard < 400; guard += 1) {
+    if (day >= start) days.push(day);
+    day = nextDueDate(recurrence, day);
+  }
+  return days;
 }
 
 function nextWeekly(weekdays: number[], fromDueDate: string): string {

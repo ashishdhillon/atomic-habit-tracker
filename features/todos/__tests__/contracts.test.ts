@@ -142,6 +142,19 @@ describe("todo input validation", () => {
       expect(todo.recurrence).toEqual({ kind: "weekly", weekdays: [1, 3, 5] });
     });
 
+    it("stores picked days de-duplicated and in date order, and rejects fake dates or an empty list", () => {
+      // Given: repeated, unordered picked days
+      const todo = todoCreateSchema.parse({
+        title: "Gym",
+        dueDate: "2030-01-07",
+        recurrence: { kind: "dates", dates: ["2030-01-11", "2030-01-07", "2030-01-11"] },
+      });
+      // When / Then: each day is kept once, earliest first; bad lists are refused
+      expect(todo.recurrence).toEqual({ kind: "dates", dates: ["2030-01-07", "2030-01-11"] });
+      expect(createOk({ dueDate: "2030-01-07", recurrence: { kind: "dates", dates: [] } })).toBe(false);
+      expect(createOk({ dueDate: "2030-01-07", recurrence: { kind: "dates", dates: ["2030-02-30"] } })).toBe(false);
+    });
+
     it("accepts monthly days 1 and 31 and rejects 0 and 32", () => {
       // Given / When / Then: the 1-31 range is inclusive
       const monthly = (day: number) => createOk({ dueDate: "2030-01-07", recurrence: { kind: "monthly", day } });

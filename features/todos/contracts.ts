@@ -9,7 +9,7 @@
 import { z } from "zod";
 
 import { isMonday, isValidDayKey } from "./model/day-keys";
-import { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX } from "./model/todo-limits";
+import { ESTIMATE_MAX_MINUTES, NOTES_MAX, SCHEDULE_DATES_MAX, TITLE_MAX } from "./model/todo-limits";
 
 // The limits live in the (Zod-free) model so client forms can show them too.
 export { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX };
@@ -56,6 +56,15 @@ export const todoRecurrenceSchema = z.discriminatedUnion("kind", [
       .transform((days) => dedupe(days).sort((a, b) => a - b)),
   }),
   z.object({ kind: z.literal("monthly"), day: z.number().int().min(1).max(31) }),
+  z.object({
+    kind: z.literal("dates"),
+    // Hand-picked calendar days. Stored de-duplicated and in date order.
+    dates: z
+      .array(dayKeySchema)
+      .min(1, "Pick at least one day.")
+      .max(SCHEDULE_DATES_MAX, `Pick at most ${SCHEDULE_DATES_MAX} days.`)
+      .transform((days) => dedupe(days).sort()),
+  }),
 ]);
 
 const habitIdListSchema = z.array(todoIdSchema).max(20).transform(dedupe);

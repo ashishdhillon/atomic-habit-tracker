@@ -26,6 +26,10 @@
  * Each placement also takes its cards' turns in the per-todo queue (see
  * store-changes) the moment it is made, so a later tick, edit or delete of one
  * of those cards is saved after it, never overwritten by it.
+ *
+ * A placement can be gated on an edit queued just before it (the Week view's
+ * series date change): if that edit fails, the order is not saved and the
+ * cards go back.
  */
 
 import { useCallback, useRef, type MutableRefObject } from "react";
@@ -82,9 +86,9 @@ export function useTodoPlacement(options: {
     [todosRef],
   );
 
-  /** Save one placement when its turn in the queue comes. */
+  /** Save one placement when its turn in the queue comes (skipped and undone if `after` failed). */
   const save = useCallback(
-    async (id: string, move: TodoMove | null, columnIds: string[], covered: ReadonlySet<string>) => {
+    async (id: string, move: TodoMove | null, columnIds: string[], covered: ReadonlySet<string>, after?: Promise<boolean>) => {
       // Failed cards go back to their saved numbers, except those a later waiting placement covers.
       const undo = (keep?: string) => {
         const later = pending.current.slice(pending.current.indexOf(covered) + 1);
@@ -99,6 +103,12 @@ export function useTodoPlacement(options: {
           }),
         );
       };
+
+      // The related edit failed (and showed its own message), so the new order must not be saved either.
+      if (after && !(await after.catch(() => false))) {
+        undo();
+        return false;
+      }
 
       if (move) {
         const order = currentOrder(columnIds);
@@ -132,7 +142,7 @@ export function useTodoPlacement(options: {
   );
 
   return useCallback(
-    async (id: string, move: TodoMove | null, columnIds: string[]) => {
+    async (id: string, move: TodoMove | null, columnIds: string[], after?: Promise<boolean>) => {
       // The status each card will have after this move; done cards are not ranked.
       // A card placed by an earlier drop that is still saving counts as open.
       const statusOf = (todoId: string) =>
@@ -143,7 +153,7 @@ export function useTodoPlacement(options: {
       });
       if (!orderedIds.includes(id)) {
         // Into Done: just complete it (no position). Within Done: nothing to save.
-        return move ? moveTodo(id, move) : true;
+        return move ? moveTodo(id, move) : (after ?? true);
       }
 
       // Remember the saved numbers (first time a card is touched) so a failed save can put it back.
@@ -165,7 +175,7 @@ export function useTodoPlacement(options: {
       const run = async () => {
         try {
           await Promise.all(holds.map((held) => held.ready));
-          return await save(id, move, orderedIds, covered);
+          return await save(id, move, orderedIds, covered, after);
         } finally {
           pending.current = pending.current.filter((cards) => cards !== covered);
           holds.forEach((held) => held.release());

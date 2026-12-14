@@ -33,7 +33,8 @@ export interface TodoEditorProps {
 
 /** Why saving is blocked by a cap right now, as a sentence, or null. */
 function capMessage(todos: Todo[], todo: Todo | null | undefined, form: TodoFormState): string | null {
-  const repeats = form.recurrenceKind !== "none";
+  // One picked day is saved as a plain due date, so it doesn't count as repeating.
+  const repeats = form.recurrenceKind === "dates" ? form.dates.length > 1 : form.recurrenceKind !== "none";
   const counts = countOpenTodos(todos);
   const adding = todo
     ? { open: false, recurring: repeats && isOpenStatus(todo.status) && !todo.recurrence }
@@ -72,7 +73,7 @@ export function TodoEditor({ todo, onClose }: TodoEditorProps) {
     setTitleTouched(true);
     if (invalid || blockedBy || saving) return;
     setSaving(true);
-    const draft = formToDraft(form);
+    const draft = formToDraft(form, today, todo ?? undefined);
     const saved = todo ? await updateTodo(todo.id, draft) : await createTodo(draft);
     setSaving(false);
     if (saved) onClose();
@@ -104,9 +105,12 @@ export function TodoEditor({ todo, onClose }: TodoEditorProps) {
         </Switch>
 
         <div className={styles.row}>
-          <Field label="Due date">
-            <Input type="date" value={form.dueDate} onChange={(event) => update({ dueDate: event.target.value })} />
-          </Field>
+          {/* "On specific days" sets the due date from the picked days, so the box is hidden. */}
+          {form.recurrenceKind === "dates" ? null : (
+            <Field label="Due date">
+              <Input type="date" value={form.dueDate} onChange={(event) => update({ dueDate: event.target.value })} />
+            </Field>
+          )}
           <Field label="Plan for week">
             <Select value={form.weekOf} onChange={(event) => update({ weekOf: event.target.value })}>
               <option value="">No week</option>

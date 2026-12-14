@@ -4,7 +4,7 @@ import { registerUser, seedHabit, unique } from "./helpers";
 
 /**
  * Todos journey (openspec change `add-todos`): a todo that supports a habit
- * and an identity is created in the editor, moved on the Board with the
+ * and an identity is quick-added by title, linked in the editor, moved on the Board with the
  * "Move to..." menu (the no-drag path), and completed. Finishing it earns
  * pet food and counts as a "todo done" for its identity.
  *
@@ -31,22 +31,28 @@ test.describe("todos", () => {
     await page.goto("/todos");
     await expect(page.getByRole("heading", { name: "No todos yet" })).toBeVisible();
 
-    // When: they add a todo in the editor, linking the habit and its identity
+    // When: they quick-add a todo by typing just its title and pressing Enter
     const title = unique("Lay out running shoes");
-    await page.getByRole("button", { name: "New todo" }).first().click();
-    const editor = page.getByRole("dialog", { name: "New todo" });
+    const quickAdd = page.getByRole("textbox", { name: "New todo title" });
+    await quickAdd.fill(title);
+    await quickAdd.press("Enter");
+
+    // Then: it is saved (its actions unlock once the server returns it)
+    const row = page.getByRole("listitem").filter({ hasText: title });
+    await expect(row.getByRole("button", { name: `Edit "${title}"` })).toBeEnabled();
+
+    // When: they open Edit and link the habit and its identity
+    await row.getByRole("button", { name: `Edit "${title}"` }).click();
+    const editor = page.getByRole("dialog", { name: "Edit todo" });
     await expect(editor).toBeVisible();
-    await editor.getByRole("textbox", { name: /Title/ }).fill(title);
     await editor.getByRole("checkbox", { name: habit }).check();
     await editor.getByRole("checkbox", { name: "I am a runner" }).check();
-    await editor.getByRole("button", { name: "Add todo" }).click();
+    await editor.getByRole("button", { name: "Save changes" }).click();
 
     // Then: the editor closes and the List shows the todo with its habit and identity
     await expect(editor).toBeHidden();
-    const row = page.getByRole("listitem").filter({ hasText: title });
     await expect(row).toContainText(habit);
     await expect(row).toContainText("I am a runner");
-    // And: it has been saved (its actions unlock once the server returns it)
     await expect(row.getByRole("checkbox", { name: `Mark "${title}" as done` })).toBeEnabled();
 
     // When: they open the Board and move it to Doing with the "Move to..." menu

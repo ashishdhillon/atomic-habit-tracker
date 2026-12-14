@@ -37,6 +37,8 @@ export function recurrenceLabel(recurrence: TodoRecurrence): string {
     }
     case "monthly":
       return `Monthly: day ${recurrence.day}`;
+    case "dates":
+      return recurrence.dates.length === 1 ? "On 1 day" : `On ${recurrence.dates.length} days`;
   }
 }
 
