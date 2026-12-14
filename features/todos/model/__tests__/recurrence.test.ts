@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextDueDate, isRecurring } from "../recurrence";
+import { nextDueDate, isRecurring, occurrencesBetween } from "../recurrence";
 
 // Calendar reference used below (all verified):
 // 2030-01-07 is a Monday, 2030-01-13 a Sunday; 2028 is a leap year.
@@ -153,6 +153,40 @@ describe("recurring todo schedule (nextDueDate)", () => {
       expect(() => nextDueDate({ kind: "monthly", day: 0 }, "2030-01-07")).toThrow(RangeError);
       expect(() => nextDueDate({ kind: "monthly", day: 32 }, "2030-01-07")).toThrow(RangeError);
     });
+  });
+
+  describe("todos scheduled on specific days", () => {
+    const dates = { kind: "dates" as const, dates: ["2030-01-07", "2030-01-09", "2030-01-20"] };
+
+    it("comes back on the next picked day, skipping the days in between", () => {
+      // Given: a todo picked for Mon 7th, Wed 9th and Sun 20th, finished on the 7th
+      // When / Then: the next one is the 9th, and after that the 20th
+      expect(nextDueDate(dates, "2030-01-07")).toBe("2030-01-09");
+      expect(nextDueDate(dates, "2030-01-09")).toBe("2030-01-20");
+    });
+
+    it("ends the series after the last picked day", () => {
+      // Given: the same todo finished on its last day
+      // When / Then: there is no next occurrence
+      expect(nextDueDate(dates, "2030-01-20")).toBeNull();
+    });
+  });
+});
+
+describe("occurrences inside a date range (occurrencesBetween)", () => {
+  it("lists only the days of the rule that fall inside the range", () => {
+    // Given: a weekly Mon/Thu rule starting before the range
+    // When: the days from Wed 9th to Sun 13th are listed
+    const days = occurrencesBetween({ kind: "weekly", weekdays: [1, 4] }, "2030-01-07", "2030-01-09", "2030-01-13");
+    // Then: only Thursday the 10th is inside
+    expect(days).toEqual(["2030-01-10"]);
+  });
+
+  it("stops when a specific-days series runs out", () => {
+    // Given: two picked days, one before and one inside the range
+    const days = occurrencesBetween({ kind: "dates", dates: ["2030-01-01", "2030-01-08"] }, "2030-01-01", "2030-01-07", "2030-01-13");
+    // Then: only the day inside the range is listed
+    expect(days).toEqual(["2030-01-08"]);
   });
 });
 

@@ -7,6 +7,7 @@
 import type { Todo, TodoStatus } from "@/lib/types";
 
 import { addDays, mondayOf } from "./day-keys";
+import { nextDueDate, occurrencesBetween } from "./recurrence";
 import { isOpenStatus } from "./todo-caps";
 
 export interface TodoListSections {
@@ -24,6 +25,11 @@ export interface TodoWeekDay {
   /** The day this column shows (YYYY-MM-DD). */
   date: string;
   todos: Todo[];
+  /**
+   * Repeating todos that will come back on this day: their open row is due on
+   * an earlier day, so these are previews, not rows of their own.
+   */
+  upcoming: Todo[];
 }
 
 export interface TodoWeekColumns {
@@ -31,8 +37,8 @@ export interface TodoWeekColumns {
   weekStart: string;
   /** Seven columns, Monday first. */
   days: TodoWeekDay[];
-  /** Todos allocated to this week without a due date inside it. */
-  thisWeek: Todo[];
+  /** Open todos with no due date, ready to be dragged or picked onto a day. */
+  unscheduled: Todo[];
 }
 
 /** Order within a column: the user's manual position, then oldest first as a tie-break. */
@@ -112,24 +118,43 @@ function byOpenThenDone(a: Todo, b: Todo): number {
 /**
  * Week view for the Monday-Sunday week containing `today`.
  * - A todo due on one of the seven days sits in that day's column (any status).
- * - A todo allocated to this week (`weekOf` = this Monday) whose due date is
- *   not inside the week sits in the "This week" lane.
+ * - An open repeating todo is also previewed (`upcoming`) on its later
+ *   occurrences inside the week.
+ * - An open todo with no due date sits in `unscheduled`.
  * - Everything else is outside this week and is not shown.
  * In every column open cards come first (manual order), then done cards.
  */
 export function groupForWeek(todos: readonly Todo[], today: string): TodoWeekColumns {
   const weekStart = mondayOf(today);
-  const days: TodoWeekDay[] = Array.from({ length: 7 }, (_, index) => ({ date: addDays(weekStart, index), todos: [] }));
+  const weekEnd = addDays(weekStart, 6);
+  const days: TodoWeekDay[] = Array.from({ length: 7 }, (_, index) => ({
+    date: addDays(weekStart, index),
+    todos: [],
+    upcoming: [],
+  }));
   const dayIndex = new Map(days.map((day, index) => [day.date, index]));
-  const thisWeek: Todo[] = [];
+  const unscheduled: Todo[] = [];
 
   for (const todo of todos) {
-    const index = todo.dueDate === null ? undefined : dayIndex.get(todo.dueDate);
+    const open = isOpenStatus(todo.status);
+    if (todo.dueDate === null) {
+      if (open) unscheduled.push(todo);
+      continue;
+    }
+    const index = dayIndex.get(todo.dueDate);
     if (index !== undefined) days[index].todos.push(todo);
-    else if (todo.weekOf === weekStart) thisWeek.push(todo);
+    if (!open || !todo.recurrence || todo.dueDate > weekEnd) continue;
+    const following = nextDueDate(todo.recurrence, todo.dueDate);
+    if (following === null) continue;
+    for (const date of occurrencesBetween(todo.recurrence, following, weekStart, weekEnd)) {
+      days[dayIndex.get(date) as number].upcoming.push(todo);
+    }
   }
 
-  for (const day of days) day.todos.sort(byOpenThenDone);
-  thisWeek.sort(byOpenThenDone);
-  return { weekStart, days, thisWeek };
+  for (const day of days) {
+    day.todos.sort(byOpenThenDone);
+    day.upcoming.sort(byPosition);
+  }
+  unscheduled.sort(byPosition);
+  return { weekStart, days, unscheduled };
 }

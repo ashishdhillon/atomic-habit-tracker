@@ -70,7 +70,9 @@ async function completeInTx(tx: Tx, userId: string, existing: TodoRecord, dateKe
   // user past the caps).
   if (wasDone) return { ok: true as const, todo: toTodo(record), next: null };
 
+  // A "specific days" series ends after its last picked day: no successor.
   const dueDate = nextDueDate(recurrence, record.dueDate ?? dateKey);
+  if (dueDate === null) return { ok: true as const, todo: toTodo(record), next: null };
   const next = await tx.todo.create({
     data: {
       userId,

@@ -8,7 +8,15 @@
  */
 
 export { addDays, isMonday, isValidDayKey, mondayOf, trustedClientDay, trustedClientDays, weekdayOf } from "./model/day-keys";
-export { isRecurring, nextDueDate } from "./model/recurrence";
+export { isRecurring, nextDueDate, occurrencesBetween } from "./model/recurrence";
+export {
+  addScheduledDay,
+  canPickDays,
+  isScheduledOn,
+  moveScheduledDay,
+  removeScheduledDay,
+  skipOccurrence,
+} from "./model/todo-schedule";
 export {
   MAX_OPEN_RECURRING,
   MAX_OPEN_TODOS,
@@ -29,6 +37,6 @@ export {
   type TodoWeekColumns,
   type TodoWeekDay,
 } from "./model/todo-groups";
-export { ESTIMATE_MAX_MINUTES, NOTES_MAX, TITLE_MAX } from "./model/todo-limits";
+export { ESTIMATE_MAX_MINUTES, NOTES_MAX, SCHEDULE_DATES_MAX, TITLE_MAX } from "./model/todo-limits";
 export { isPendingTodo } from "./model/todo-local";
 export { applyTodoOrder, orderWithMoved } from "./model/todo-positions";

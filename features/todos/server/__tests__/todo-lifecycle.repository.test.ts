@@ -73,6 +73,22 @@ describe("todo lifecycle", () => {
       expect(result.ok && result.next).toMatchObject({ dueDate: "2030-01-14", weekOf: "2030-01-14" });
     });
 
+    it("brings a specific-days todo back on its next picked day, and ends it after the last", async () => {
+      // Given: a todo picked for Mon 7th and Fri 11th, due Monday
+      const dates = { kind: "dates", dates: ["2030-01-07", "2030-01-11"] };
+      const db = createFakeDb({ todos: [todoRow({ id: "p", dueDate: "2030-01-07", recurrence: dates })] });
+
+      // When: Monday's one is completed, then Friday's
+      const first = await completeTodo(USER, "p", TODAY, db as never);
+      const fridayId = first.ok ? first.next?.id ?? "" : "";
+      const last = await completeTodo(USER, fridayId, TODAY, db as never);
+
+      // Then: Friday's came back once, and nothing follows it
+      expect(first.ok && first.next?.dueDate).toBe("2030-01-11");
+      expect(last).toMatchObject({ ok: true, next: null });
+      expect(db.todos).toHaveLength(2);
+    });
+
     it("does not create a second successor when completed twice", async () => {
       // Given: a daily chore
       const db = createFakeDb({ todos: [todoRow({ id: "d", dueDate: TODAY, recurrence: { kind: "daily" } })] });

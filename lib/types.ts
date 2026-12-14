@@ -217,12 +217,14 @@ export type TodoStatus = "todo" | "doing" | "done";
 /**
  * How a recurring todo (a "chore") repeats. Weekdays use JavaScript's
  * numbering: 0 = Sunday ... 6 = Saturday. Monthly days past the end of a short
- * month fall on that month's last day.
+ * month fall on that month's last day. "dates" is a hand-picked set of
+ * calendar days (YYYY-MM-DD, sorted): the series ends after the last one.
  */
 export type TodoRecurrence =
   | { kind: "daily" }
   | { kind: "weekly"; weekdays: number[] }
-  | { kind: "monthly"; day: number };
+  | { kind: "monthly"; day: number }
+  | { kind: "dates"; dates: string[] };
 
 /**
  * A personal todo. Dates are `YYYY-MM-DD` day keys; `weekOf` is the Monday of
