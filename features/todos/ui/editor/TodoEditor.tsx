@@ -73,7 +73,7 @@ export function TodoEditor({ todo, onClose }: TodoEditorProps) {
     setTitleTouched(true);
     if (invalid || blockedBy || saving) return;
     setSaving(true);
-    const draft = formToDraft(form, today);
+    const draft = formToDraft(form, today, todo ?? undefined);
     const saved = todo ? await updateTodo(todo.id, draft) : await createTodo(draft);
     setSaving(false);
     if (saved) onClose();

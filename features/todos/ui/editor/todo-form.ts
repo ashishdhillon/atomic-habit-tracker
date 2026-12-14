@@ -126,19 +126,38 @@ function recurrenceOf(form: TodoFormState): TodoRecurrence | null {
  * Due date and repeat for "On specific days". One picked day is just a plain
  * due date; several make a series due on the next picked day from today (or
  * from the current due day, when that is earlier and still open).
+ *
+ * When editing an existing series, its open occurrence is the starting point
+ * instead of today: earlier picks were already completed, so an ordinary edit
+ * must not move the todo back onto them. A day newly picked before it is a
+ * deliberate reschedule and becomes the next due day.
  */
-function pickedSchedule(form: TodoFormState, today: string): Pick<TodoDraft, "dueDate" | "recurrence"> {
+function pickedSchedule(form: TodoFormState, today: string, current?: Todo): Pick<TodoDraft, "dueDate" | "recurrence"> {
   const dates = Array.from(new Set(form.dates)).sort();
   if (dates.length === 1) return { dueDate: dates[0], recurrence: null };
+  const recurrence = { kind: "dates" as const, dates };
+  const open = current?.recurrence?.kind === "dates" ? current.dueDate : null;
+  if (current?.recurrence?.kind === "dates" && open) {
+    const previous = current.recurrence.dates;
+    const earlierPick = dates.find((day) => day < open && !previous.includes(day));
+    return { dueDate: earlierPick ?? nextPickedDay(dates, open), recurrence };
+  }
   const from = form.dueDate && form.dueDate < today ? form.dueDate : today;
-  return { dueDate: nextPickedDay(dates, from), recurrence: { kind: "dates", dates } };
+  return { dueDate: nextPickedDay(dates, from), recurrence };
 }
 
-/** Turn a valid form into what the store sends (all fields, so edits are complete). */
-export function formToDraft(form: TodoFormState, today: string = todayKey()): Required<Omit<TodoDraft, "status">> {
+/**
+ * Turn a valid form into what the store sends (all fields, so edits are
+ * complete). `current` is the saved todo being edited, if any.
+ */
+export function formToDraft(
+  form: TodoFormState,
+  today: string = todayKey(),
+  current?: Todo,
+): Required<Omit<TodoDraft, "status">> {
   const schedule =
     form.recurrenceKind === "dates"
-      ? pickedSchedule(form, today)
+      ? pickedSchedule(form, today, current)
       : { dueDate: form.dueDate || null, recurrence: recurrenceOf(form) };
   return {
     title: form.title.trim(),
