@@ -21,27 +21,26 @@ The local Postgres container binds to **port 55432** (not 5432) to avoid conflic
 
 ## 2. Local DB helper (`scripts/local-db.ps1`)
 
-The helper is guarded for the local Docker database URL on `localhost:55432`.
+One entry point for the local DB, accounts and E2E. No arguments opens a numbered menu (prints help when stdin is redirected). Guard: refuses `NODE_ENV=production` and any `DATABASE_URL` that is not `localhost|127.0.0.1:<port>/atomicly` (port not pinned). Full command table: `scripts/README.md`.
 
 ```powershell
-.\scripts\local-db.ps1 setup
-.\scripts\local-db.ps1 migrate-deploy
-.\scripts\local-db.ps1 clean
-.\scripts\local-db.ps1 reset
-.\scripts\local-db.ps1 migrate-dev -MigrationName add-example-field
-.\scripts\local-db.ps1 random-data -Users 5 -HabitsPerUser 8 -Days 45
-.\scripts\local-db.ps1 randomize -CleanFirst -Force -Users 5 -HabitsPerUser 8 -Days 45
-.\scripts\local-db.ps1 fake-history -CleanFirst -Force -Users 3 -HabitsPerUser 8 -Days 120
+.\scripts\local-db.ps1 setup                                   # idempotent: compose up --wait, migrate deploy, seed dev user
+.\scripts\local-db.ps1 accounts [list] [filter|--all]          # emails + sign-in password ("(custom)" if changed)
+.\scripts\local-db.ps1 accounts create <email> <password> [name]
+.\scripts\local-db.ps1 accounts reset-password <email|--all> [password]   # default Atomicly1!
+.\scripts\local-db.ps1 random-data 5 8 45 -CleanFirst -Force   # users habits days
+.\scripts\local-db.ps1 fake-history 3 8 120
+.\scripts\local-db.ps1 e2e e2e/todos.spec.ts --project=chromium   # setup + reset dev user + playwright, RATE_LIMIT_DISABLED=true
+.\scripts\local-db.ps1 serve                                   # setup + accounts + next dev :3000, rate limit off
+.\scripts\local-db.ps1 clean -Force                            # TRUNCATE every public table except _prisma_migrations
 ```
 
-- `randomize` / `randomize-data` are aliases for `random-data`.
-- `fake-history` / `history-data` create richer past habits, notes, check-ins, journals, weekly reviews, lesson progress, and formation verdicts.
-- `random-data` also gives each demo user five sample todos for `/todos`: a favourite, an overdue one, a weekly recurring one, a done one linked to their first habit, and one allocated to next week (`demo1@atomicly.local` / `Atomicly1!`).
-- Both seeders also randomly link a disjoint subset of each user's habits into 1–2 stack chains (length 2–4) so the Today wallet stack and the Stack tab have real data to render.
-- Pass `-CleanFirst -Force` when a fresh local test dataset is needed.
-- Use the direct PowerShell helper (not `npm run`) when passing switch flags such as `-CleanFirst` or `-Force`.
-- Fake user credentials: `history1@atomicly.local` / `Atomicly1!`.
-
+- Seeders are real TS files: `scripts/local/seed-random-data.ts` (`demo<n>@atomicly.local`) and `scripts/local/seed-fake-history.ts` (`history<n>@atomicly.local`); counts arrive via `ATOMICLY_RANDOM_*` / `ATOMICLY_HISTORY_*` env vars. Both delete and re-create their users, so re-running is safe.
+- `random-data` gives each demo user five sample todos (favourite, overdue, weekly recurring, done + habit-linked, next week). Both seeders link a disjoint subset of habits into 1–2 stack chains.
+- `scripts/local/accounts.ts` cannot import `lib/repositories/*` (they are `server-only`); it talks to `db` directly. Passwords are bcrypt hashes, so `list` only *verifies* against `Atomicly1!` (deduped per hash) — plaintext is never recoverable. `*@atomicly.test` throwaway E2E sign-ups are hidden unless `--all`.
+- `e2e` / `e2e-prepare` delete and re-seed `dev@atomicly.local` (cascade) — data on that account is lost.
+- npm shortcuts pass positional args (`npm run db:random -- 5 8 45`, `npm run db:e2e -- --project=chromium`, `db:accounts`, `db:serve`); call the `.ps1` directly for switches like `-CleanFirst -Force`.
+- All seeded accounts use `Atomicly1!`.
 ## 3. Validation commands
 
 ```bash
@@ -65,12 +64,11 @@ config spins up its own web server (`npm run dev` locally) and reuses an
 existing one, so you only need a **migrated, seeded database**.
 
 ```powershell
-# 1. Ensure local Postgres is up and the dev account exists. Postgres binds to
-#    55432; if a server is already listening there you can skip db:setup and
-#    just (re)seed the dev user:
-npm run db:seed                                   # ensures dev@atomicly.local
-#    (or full bring-up if nothing is running:)
-npm run db:setup
+# One step: DB up + migrate + clean dev user + Playwright (rate limiting off)
+.\scripts\local-db.ps1 e2e e2e/main-flow.spec.ts --project=chromium
+
+# Or manually: 1. ensure the DB is migrated and the dev account exists
+npm run db:setup                                  # or `npm run db:seed` if Postgres is already up
 
 # 2. Run E2E. Two projects run by default: chromium + Mobile Chrome.
 npm run test:e2e                                  # whole suite, both projects
