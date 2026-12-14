@@ -18,6 +18,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
 import { orderWithMoved } from "@/features/todos";
+import { useMotionReduced } from "@/lib/hooks/useMotionReduced";
 import type { Habit, Todo } from "@/lib/types";
 
 import { dragAnnouncements, overOf, SCREEN_READER_INSTRUCTIONS } from "./drag-announcements";
@@ -133,6 +134,8 @@ export function TodoDndColumns({ label, columns: grid, today, habits, onMove, on
   // While dragging this follows the hovered column; on drop, the choice saved
   // in onDragEnd is used, because the drag state has been cleared by then.
   const sameColumn = activeTodo ? overColumnId === columnOf(activeTodo) : glide;
+  // With reduced motion the copy neither glides on drop nor eases between keyboard steps.
+  const reduceMotion = useMotionReduced();
 
   const renderColumn = (column: TodoColumnSpec, pick?: (columnId: string) => void) => (
     <TodoDndColumn
@@ -161,7 +164,10 @@ export function TodoDndColumns({ label, columns: grid, today, habits, onMove, on
         <div className={layout === "week" ? styles.week : styles.board}>{grid.map((column) => renderColumn(column, onPick))}</div>
         {footer ? renderColumn(footer) : null}
       </div>
-      <DragOverlay dropAnimation={sameColumn ? defaultDropAnimation : null}>
+      <DragOverlay
+        dropAnimation={sameColumn && !reduceMotion ? defaultDropAnimation : null}
+        transition={reduceMotion ? "none" : undefined}
+      >
         {activeTodo ? <TodoCardPreview todo={activeTodo} today={today} habits={habits} /> : null}
       </DragOverlay>
     </DndContext>
