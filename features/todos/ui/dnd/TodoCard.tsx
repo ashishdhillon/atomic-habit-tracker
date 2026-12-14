@@ -3,7 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Pencil } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, TouchEvent } from "react";
 
 import { IconButton } from "@/components/ui";
 import { isPendingTodo } from "@/features/todos";
@@ -24,10 +24,29 @@ interface TodoCardProps {
   onEdit: (todo: Todo) => void;
 }
 
+/** Presses on these start their own action (edit, menu), never a drag. */
+const CONTROL_SELECTOR = "button, a, input, select, textarea, [role='menu'], [role='menuitem']";
+
 /**
- * TodoCard — one draggable todo on the Board or Week view. Drag it by the grip
- * (mouse, touch, or keyboard: focus the grip, press Space, use the arrow keys,
- * Space again to drop) or use "Move to..." instead of dragging.
+ * Wrap a dnd-kit pointer listener so a press on one of the card's buttons
+ * (other than the grip) is left to that button instead of starting a drag.
+ */
+function fromCardBody<E extends MouseEvent | TouchEvent>(handler: ((event: E) => void) | undefined, grip: string) {
+  if (!handler) return undefined;
+  return (event: E) => {
+    const control = (event.target as Element).closest(CONTROL_SELECTOR);
+    if (control && control.getAttribute("data-grip") !== grip) return;
+    handler(event);
+  };
+}
+
+/**
+ * TodoCard — one draggable todo on the Board or Week view. Press anywhere on
+ * the card and move it to drag (mouse straight away, touch after a short
+ * hold so the page can still scroll). Keyboard users focus the grip, press
+ * Space, use the arrow keys and Space again to drop, or use "Move to..."
+ * instead of dragging. While dragging, the card stays in place as a faded
+ * placeholder and a floating copy (TodoCardPreview) follows the pointer.
  */
 export function TodoCard({ todo, columnId, today, habits, targets, onMoveTo, onEdit }: TodoCardProps) {
   const pending = isPendingTodo(todo);
@@ -36,28 +55,42 @@ export function TodoCard({ todo, columnId, today, habits, targets, onMoveTo, onE
     data: { columnId },
     disabled: pending,
   });
+  const { onKeyDown, onMouseDown, onTouchStart } = (listeners ?? {}) as {
+    onKeyDown?: (event: KeyboardEvent) => void;
+    onMouseDown?: (event: MouseEvent) => void;
+    onTouchStart?: (event: TouchEvent) => void;
+  };
 
-  // dnd-kit tells us where the card is while it is dragged; we pass that to the
-  // CSS module as variables (the only inline styles we allow).
+  // dnd-kit tells us where the card should slide to while others are dragged;
+  // we pass that to the CSS module as variables (the only inline styles we allow).
   const dragStyle = {
-    "--drag-transform": CSS.Transform.toString(transform) ?? "none",
+    "--drag-transform": CSS.Translate.toString(transform) ?? "none",
     "--drag-transition": transition ?? "none",
   } as CSSProperties;
 
-  const className = [styles.card, isDragging ? styles.dragging : "", todo.status === "done" ? styles.done : ""]
+  const className = [styles.card, styles.draggable, isDragging ? styles.placeholder : "", todo.status === "done" ? styles.done : ""]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <li ref={setNodeRef} className={className} style={dragStyle} aria-busy={pending || undefined} data-todo-id={todo.id}>
+    <li
+      ref={setNodeRef}
+      className={className}
+      style={dragStyle}
+      aria-busy={pending || undefined}
+      data-todo-id={todo.id}
+      onMouseDown={pending ? undefined : fromCardBody(onMouseDown, todo.id)}
+      onTouchStart={pending ? undefined : fromCardBody(onTouchStart, todo.id)}
+    >
       <button
         ref={setActivatorNodeRef}
         type="button"
         className={styles.handle}
         aria-label={`Drag "${todo.title}"`}
         disabled={pending}
+        data-grip={todo.id}
         {...attributes}
-        {...listeners}
+        onKeyDown={onKeyDown}
       >
         <GripVertical aria-hidden="true" size={16} strokeWidth={1.75} />
       </button>
@@ -70,5 +103,23 @@ export function TodoCard({ todo, columnId, today, habits, targets, onMoveTo, onE
         </div>
       </div>
     </li>
+  );
+}
+
+/**
+ * TodoCardPreview — the floating copy of a card that follows the pointer
+ * while it is dragged (rendered in dnd-kit's DragOverlay). Display only.
+ */
+export function TodoCardPreview({ todo, today, habits }: { todo: Todo; today: string; habits: Habit[] }) {
+  return (
+    <div className={[styles.card, styles.lifted].join(" ")} aria-hidden="true">
+      <span className={styles.handle}>
+        <GripVertical size={16} strokeWidth={1.75} />
+      </span>
+      <div className={styles.body}>
+        <span className={styles.title}>{todo.title}</span>
+        <TodoMeta todo={todo} today={today} habits={habits} />
+      </div>
+    </div>
   );
 }

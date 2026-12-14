@@ -1,4 +1,13 @@
 /* TodoDndColumns — column layouts for the Board and Week views. */
+
+/* Stacks the column grid and the optional full-width row (Unscheduled) below it. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -6,10 +15,10 @@
   align-items: start;
 }
 
-/* Seven days plus the "This week" lane: scroll sideways on small screens. */
+/* Seven days, Monday to Sunday: scroll sideways on small screens. */
 .week {
   display: grid;
-  grid-template-columns: repeat(8, minmax(180px, 1fr));
+  grid-template-columns: repeat(7, minmax(180px, 1fr));
   gap: var(--space-3);
   align-items: start;
   overflow-x: auto;

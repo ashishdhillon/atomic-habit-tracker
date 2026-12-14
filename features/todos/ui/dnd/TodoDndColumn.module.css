@@ -63,3 +63,64 @@
   font-size: var(--text-xs);
   text-align: center;
 }
+
+/* Unscheduled row: full width, cards wrap in a row instead of stacking. */
+.wide {
+  min-height: 0;
+}
+.wide .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+/* A preview of a repeating todo that comes back on this day; opens the editor. */
+.upcoming {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.upcoming:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.upcoming:focus-visible,
+.pick:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.upcomingTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "Add todo": opens the day picker; doubles as the empty drop hint. */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-subtle);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.pick:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}

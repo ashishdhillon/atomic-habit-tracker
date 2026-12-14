@@ -1,23 +1,29 @@
 "use client";
 
 import {
-  closestCorners,
+  defaultDropAnimation,
   DndContext,
+  DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
-  type Announcements,
   type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
 import { orderWithMoved } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
 
-import { resolveDrop, type DropOver } from "./drop-target";
+import { dragAnnouncements, overOf, SCREEN_READER_INSTRUCTIONS } from "./drag-announcements";
+import { MOUSE_ACTIVATION, pointerFirstCollision, TOUCH_ACTIVATION } from "./drag-config";
+import { resolveDrop } from "./drop-target";
+import { TodoCardPreview } from "./TodoCard";
 import { columnDropId, MOVE_DOWN, MOVE_UP, TodoDndColumn, type TodoColumnSpec } from "./TodoDndColumn";
 import styles from "./TodoDndColumns.module.css";
 
@@ -34,60 +40,52 @@ interface TodoDndColumnsProps {
   onMove: (todo: Todo, drop: { columnId: string; orderedIds: string[]; changedColumn: boolean }) => Promise<boolean>;
   onEdit: (todo: Todo) => void;
   layout: "board" | "week";
+  /** An extra full-width drop column under the grid (the Week view's Unscheduled row). */
+  footer?: TodoColumnSpec;
+  /** When set, each grid column gets an "Add todo" button that calls this with its id. */
+  onPick?: (columnId: string) => void;
 }
 
 const nameOf = (column: TodoColumnSpec | undefined) => column?.label ?? column?.title ?? "";
-
-const SCREEN_READER_INSTRUCTIONS = {
-  draggable:
-    "To pick up a todo, press Space or Enter. Use the arrow keys to move it between columns, " +
-    "press Space or Enter again to drop it, or Escape to cancel. You can also use the Move to menu.",
-};
 
 /**
  * TodoDndColumns — the drag-and-drop area shared by the Board and Week views.
  * Works with a mouse, touch and the keyboard, and tells screen-reader users
  * what is happening while a card is being moved.
+ *
+ * While dragging, a floating copy of the card (the DragOverlay) follows the
+ * pointer and a faded placeholder stays in the old spot, so the card never
+ * jumps back while you hover over another column.
  */
-export function TodoDndColumns({ label, columns, today, habits, onMove, onEdit, layout }: TodoDndColumnsProps) {
+export function TodoDndColumns({ label, columns: grid, today, habits, onMove, onEdit, layout, footer, onPick }: TodoDndColumnsProps) {
   const { showToast } = useStoreContext();
   const rootRef = useRef<HTMLDivElement>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [overColumnId, setOverColumnId] = useState<string | null>(null);
   const sensors = useSensors(
-    // A small distance before a drag starts, so clicks on the grip still work.
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: MOUSE_ACTIVATION }),
+    useSensor(TouchSensor, { activationConstraint: TOUCH_ACTIVATION }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const columns = useMemo(() => (footer ? [...grid, footer] : grid), [grid, footer]);
 
   const todoById = useMemo(() => new Map(columns.flatMap((column) => column.todos.map((todo) => [todo.id, todo]))), [columns]);
   const titleOf = (id: string | number) => todoById.get(String(id))?.title ?? "todo";
-  const columnTitle = (columnId: string | undefined) => nameOf(columns.find((column) => column.id === columnId));
+  const columnTitle = (columnId: string) => nameOf(columns.find((column) => column.id === columnId));
   const targets = useMemo(() => columns.map((column) => ({ id: column.id, label: nameOf(column) })), [columns]);
-
-  const overOf = (over: DragEndEvent["over"]): DropOver | null => {
-    const columnId = over?.data.current?.columnId;
-    return over && typeof columnId === "string" ? { id: String(over.id), columnId } : null;
-  };
-
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up "${titleOf(active.id)}".`,
-    onDragOver: ({ active, over }) => {
-      const target = overOf(over);
-      // Over its own starting spot: keep the "Picked up" message instead.
-      if (!target || target.id === String(active.id)) return undefined;
-      return `"${titleOf(active.id)}" is over ${columnTitle(target.columnId)}.`;
-    },
-    onDragEnd: ({ active, over }) => {
-      const target = overOf(over);
-      return target
-        ? `Dropped "${titleOf(active.id)}" in ${columnTitle(target.columnId)}.`
-        : `"${titleOf(active.id)}" was dropped outside the columns.`;
-    },
-    onDragCancel: ({ active }) => `Moving "${titleOf(active.id)}" was cancelled.`,
-  };
+  const announcements = dragAnnouncements(titleOf, columnTitle);
 
   const columnOf = (todo: Todo) => columns.find((column) => column.todos.some((item) => item.id === todo.id))?.id;
 
+  const endDrag = () => {
+    setActiveId(null);
+    setOverColumnId(null);
+  };
+  const onDragStart = ({ active }: DragStartEvent) => setActiveId(String(active.id));
+  const onDragOver = ({ over }: DragOverEvent) => setOverColumnId(overOf(over)?.columnId ?? null);
+
   const onDragEnd = ({ active, over }: DragEndEvent) => {
+    endDrag();
     const todo = todoById.get(String(active.id));
     const drop = resolveDrop(columns, String(active.id), overOf(over));
     if (todo && drop) {
@@ -121,26 +119,42 @@ export function TodoDndColumns({ label, columns, today, habits, onMove, onEdit, 
     });
   };
 
+  const activeTodo = activeId ? todoById.get(activeId) : undefined;
+  // Dropping into the same column glides the copy into its new slot. Dropping
+  // into another column skips that glide: the card is re-drawn in its new
+  // column straight away, instead of visibly flying back to where it started.
+  const sameColumn = activeTodo !== undefined && overColumnId === columnOf(activeTodo);
+
+  const renderColumn = (column: TodoColumnSpec, pick?: (columnId: string) => void) => (
+    <TodoDndColumn
+      key={columnDropId(column.id)}
+      column={column}
+      today={today}
+      habits={habits}
+      allTargets={targets}
+      onMoveTo={(todo, targetId) => void onMoveTo(todo, targetId)}
+      onEdit={onEdit}
+      onPick={pick}
+    />
+  );
+
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={pointerFirstCollision}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
       onDragEnd={onDragEnd}
+      onDragCancel={endDrag}
       accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
     >
-      <div ref={rootRef} className={layout === "week" ? styles.week : styles.board} role="group" aria-label={label}>
-        {columns.map((column) => (
-          <TodoDndColumn
-            key={columnDropId(column.id)}
-            column={column}
-            today={today}
-            habits={habits}
-            allTargets={targets}
-            onMoveTo={(todo, targetId) => void onMoveTo(todo, targetId)}
-            onEdit={onEdit}
-          />
-        ))}
+      <div ref={rootRef} className={styles.root} role="group" aria-label={label}>
+        <div className={layout === "week" ? styles.week : styles.board}>{grid.map((column) => renderColumn(column, onPick))}</div>
+        {footer ? renderColumn(footer) : null}
       </div>
+      <DragOverlay dropAnimation={sameColumn ? defaultDropAnimation : null}>
+        {activeTodo ? <TodoCardPreview todo={activeTodo} today={today} habits={habits} /> : null}
+      </DragOverlay>
     </DndContext>
   );
 }

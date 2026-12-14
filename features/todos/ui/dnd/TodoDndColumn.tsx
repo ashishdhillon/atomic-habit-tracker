@@ -1,8 +1,8 @@
 "use client";
 
-import { useDroppable } from "@dnd-kit/core";
+import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { ReactNode } from "react";
+import { Plus, Repeat } from "lucide-react";
 
 import { isOpenStatus } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
@@ -22,6 +22,12 @@ export interface TodoColumnSpec {
   /** Marks the column as today (Week view): highlighted and aria-current="date". */
   current?: boolean;
   todos: Todo[];
+  /** Repeating todos that come back on this day (Week view): shown as previews, not draggable. */
+  upcoming?: Todo[];
+  /** Text shown when the column is empty. */
+  emptyText?: string;
+  /** Lay the cards out in a wrapping row across the full width (the Week view's Unscheduled row). */
+  wide?: boolean;
 }
 
 /** The droppable id for a column (prefixed so it can never clash with a todo id). */
@@ -53,17 +59,26 @@ interface TodoDndColumnProps {
   allTargets: readonly MoveTarget[];
   onMoveTo: (todo: Todo, targetId: string) => void;
   onEdit: (todo: Todo) => void;
-  emptyText?: ReactNode;
+  /** When set, the column shows an "Add todo" button that calls this (Week view day picker). */
+  onPick?: (columnId: string) => void;
 }
 
-/** TodoDndColumn — one column (status, day or week lane) that cards can be dropped into. */
-export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onEdit, emptyText }: TodoDndColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: columnDropId(column.id), data: { columnId: column.id } });
+/**
+ * TodoDndColumn — one column (status, day or the Unscheduled row) that cards
+ * can be dropped into. It lights up while a dragged card is anywhere over it
+ * (on the column or on one of its cards), so it is clear where the card will land.
+ */
+export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onEdit, onPick }: TodoDndColumnProps) {
+  const { setNodeRef } = useDroppable({ id: columnDropId(column.id), data: { columnId: column.id } });
+  const { over, active } = useDndContext();
+  const isTarget = Boolean(active) && over?.data.current?.columnId === column.id;
   const headingId = `todo-column-${column.id}`;
   const targets = allTargets.filter((target) => target.id !== column.id);
-  const className = [styles.column, isOver ? styles.over : "", column.current ? styles.current : ""]
+  const upcoming = column.upcoming ?? [];
+  const className = [styles.column, isTarget ? styles.over : "", column.current ? styles.current : "", column.wide ? styles.wide : ""]
     .filter(Boolean)
     .join(" ");
+  const name = column.label ?? column.title;
 
   return (
     <section
@@ -77,8 +92,8 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
           {column.title}
           {column.caption ? <span className={styles.caption}> {column.caption}</span> : null}
         </h2>
-        <span className={styles.count} aria-label={`${column.todos.length} todos`}>
-          {column.todos.length}
+        <span className={styles.count} aria-label={`${column.todos.length + upcoming.length} todos`}>
+          {column.todos.length + upcoming.length}
         </span>
       </header>
       <SortableContext id={column.id} items={column.todos.map((todo) => todo.id)} strategy={verticalListSortingStrategy}>
@@ -97,7 +112,27 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
           ))}
         </ul>
       </SortableContext>
-      {column.todos.length === 0 ? <p className={styles.empty}>{emptyText ?? "Drop a todo here"}</p> : null}
+      {upcoming.length > 0 ? (
+        <ul className={styles.cards} aria-label={`Repeats on ${name}`}>
+          {upcoming.map((todo) => (
+            <li key={todo.id}>
+              <button type="button" className={styles.upcoming} onClick={() => onEdit(todo)}>
+                <Repeat aria-hidden="true" size={14} strokeWidth={1.75} />
+                <span className={styles.upcomingTitle}>{todo.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {column.todos.length === 0 && upcoming.length === 0 && !onPick ? (
+        <p className={styles.empty}>{column.emptyText ?? "Drop a todo here"}</p>
+      ) : null}
+      {onPick ? (
+        <button type="button" className={styles.pick} onClick={() => onPick(column.id)} aria-label={`Add a todo to ${name}`}>
+          <Plus aria-hidden="true" size={14} strokeWidth={2} />
+          Add todo
+        </button>
+      ) : null}
     </section>
   );
 }
