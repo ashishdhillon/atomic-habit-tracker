@@ -128,20 +128,22 @@ function recurrenceOf(form: TodoFormState): TodoRecurrence | null {
  * from the current due day, when that is earlier and still open).
  *
  * When editing an existing series, its open occurrence is the starting point
- * instead of today: earlier picks were already completed, so an ordinary edit
- * must not move the todo back onto them. A day newly picked before it is a
- * deliberate reschedule and becomes the next due day.
+ * instead of today: picks before it were already completed, so an ordinary
+ * edit never moves the todo back onto them. A day newly picked before it is a
+ * deliberate reschedule and becomes the next due day. If only completed picks
+ * are left, the todo is left without a date.
  */
 function pickedSchedule(form: TodoFormState, today: string, current?: Todo): Pick<TodoDraft, "dueDate" | "recurrence"> {
+  const previous = current?.recurrence?.kind === "dates" ? current.recurrence.dates : [];
+  const open = previous.length > 0 ? (current?.dueDate ?? null) : null;
   const dates = Array.from(new Set(form.dates)).sort();
+  // Days still to do: the open one or later, plus any newly picked earlier day.
+  const upcoming = dates.filter((day) => !open || day >= open || !previous.includes(day));
+  if (upcoming.length === 0) return { dueDate: null, recurrence: null };
   if (dates.length === 1) return { dueDate: dates[0], recurrence: null };
   const recurrence = { kind: "dates" as const, dates };
-  const open = current?.recurrence?.kind === "dates" ? current.dueDate : null;
-  if (current?.recurrence?.kind === "dates" && open) {
-    const previous = current.recurrence.dates;
-    const earlierPick = dates.find((day) => day < open && !previous.includes(day));
-    return { dueDate: earlierPick ?? nextPickedDay(dates, open), recurrence };
-  }
+  // New earlier picks sort first, so the first upcoming day is the next one due.
+  if (open) return { dueDate: upcoming[0], recurrence };
   const from = form.dueDate && form.dueDate < today ? form.dueDate : today;
   return { dueDate: nextPickedDay(dates, from), recurrence };
 }

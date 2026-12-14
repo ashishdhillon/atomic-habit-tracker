@@ -29,4 +29,13 @@ describe("saving a specific-days todo from the editor", () => {
     // Then: Wednesday is next
     expect(draft.dueDate).toBe(WED);
   });
+
+  it("leaves the todo undated when only completed days are left", () => {
+    // Given: a Mon/Wed/Fri series whose Monday and Wednesday are done, open on Friday
+    const todo = testTodo({ dueDate: FRI, recurrence: { kind: "dates", dates: [MON, WED, FRI] } });
+    // When: Friday is unpicked
+    const draft = formToDraft({ ...todoToForm(todo), dates: [MON, WED] }, TODAY, todo);
+    // Then: it does not fall back onto a done day
+    expect(draft).toMatchObject({ dueDate: null, recurrence: null });
+  });
 });

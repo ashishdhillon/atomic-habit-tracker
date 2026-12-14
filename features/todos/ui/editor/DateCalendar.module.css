@@ -94,3 +94,14 @@
   color: var(--text-subtle);
   font-size: var(--text-xs);
 }
+
+/* On narrow phones the dialog's padding leaves about 39px per day, under the
+   44px touch target. Drop the gaps and let the grid use most of the card's
+   side padding (it stays inside the card, so nothing scrolls sideways):
+   375px wide gives about 47px per day. */
+@media (max-width: 420px) {
+  .grid {
+    gap: 0;
+    margin-inline: -16px;
+  }
+}
