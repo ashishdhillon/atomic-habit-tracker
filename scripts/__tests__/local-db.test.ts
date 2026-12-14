@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -9,72 +9,78 @@ const testDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(testDir, "../..");
 const scriptPath = resolve(repoRoot, "scripts/local-db.ps1");
 
-function runPowerShell(args: string[], extraEnv: Record<string, string>) {
-  return spawnSync(
+/**
+ * Runs local-db.ps1 with `docker` and `npx` replaced by stubs that only log
+ * their arguments (plus the env vars the script is expected to set), so we can
+ * assert what the script dispatches without touching Docker or a database.
+ */
+function runWithStubs(args: string[]) {
+  const tempDir = mkdtempSync(join(tmpdir(), "atomicly-local-db-"));
+  const logPath = join(tempDir, "commands.log");
+  writeFileSync(join(tempDir, "docker.cmd"), '@echo off\r\necho docker:%*>>"%ATOMICLY_TEST_LOG%"\r\nexit /b 0\r\n');
+  writeFileSync(
+    join(tempDir, "npx.cmd"),
+    [
+      "@echo off",
+      'echo npx:%*>>"%ATOMICLY_TEST_LOG%"',
+      'echo env:%ATOMICLY_HISTORY_USERS%^|%ATOMICLY_HISTORY_HABITS%^|%ATOMICLY_HISTORY_DAYS%^|%RATE_LIMIT_DISABLED%>>"%ATOMICLY_TEST_LOG%"',
+      "exit /b 0",
+      "",
+    ].join("\r\n"),
+  );
+
+  const result = spawnSync(
     "powershell",
     ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath, ...args],
     {
       cwd: repoRoot,
+      encoding: "utf8",
+      input: "",
       env: {
         ...process.env,
-        ...extraEnv,
-      },
-      encoding: "utf8",
-    },
-  );
-}
-
-describe("scripts/local-db.ps1", () => {
-  it.skipIf(process.platform !== "win32")("passes fake-history tsx arguments separately", () => {
-    const tempDir = mkdtempSync(join(tmpdir(), "atomicly-local-db-"));
-    const logPath = join(tempDir, "commands.log");
-    const capturedScriptPath = join(tempDir, "fake-history.ts");
-
-    writeFileSync(
-      join(tempDir, "docker.cmd"),
-      '@echo off\r\necho docker:%*>>"%ATOMICLY_TEST_LOG%"\r\nexit /b 0\r\n',
-    );
-    writeFileSync(
-      join(tempDir, "npx.cmd"),
-      [
-        "@echo off",
-        'echo npx:%*>>"%ATOMICLY_TEST_LOG%"',
-        'echo npx-args:%~1^|%~2^|%~3>>"%ATOMICLY_TEST_LOG%"',
-        'echo history-env:%ATOMICLY_HISTORY_USERS%^|%ATOMICLY_HISTORY_HABITS%^|%ATOMICLY_HISTORY_DAYS%>>"%ATOMICLY_TEST_LOG%"',
-        "if \"%~1\"==\"tsx\" node -e \"require('fs').copyFileSync(process.argv[1], process.env.ATOMICLY_CAPTURE_TS)\" \"%CD%\\%~2\"",
-        "exit /b 0",
-        "",
-      ].join("\r\n"),
-    );
-
-    const result = runPowerShell(
-      ["fake-history", "-Users", "1", "-HabitsPerUser", "2", "-Days", "10"],
-      {
         PATH: `${tempDir};${process.env.PATH ?? ""}`,
         DATABASE_URL: "postgresql://postgres:postgres@localhost:55432/atomicly?schema=public",
         NODE_ENV: "development",
         ATOMICLY_TEST_LOG: logPath,
-        ATOMICLY_CAPTURE_TS: capturedScriptPath,
       },
-    );
+    },
+  );
+  expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+  return readFileSync(logPath, "utf8").split(/\r?\n/).filter(Boolean);
+}
 
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+describe.skipIf(process.platform !== "win32")("scripts/local-db.ps1", () => {
+  it("runs the fake-history seeder with positional counts passed as env vars", () => {
+    // Given the npm-style positional form "fake-history <users> <habits> <days>"
+    const log = runWithStubs(["fake-history", "1", "2", "10"]);
 
-    const commandLog = readFileSync(logPath, "utf8");
-    expect(commandLog).toContain("docker:compose up -d postgres");
-    expect(commandLog).toContain("npx:tsx scripts/.local-db-random-data.tmp.ts");
-    expect(commandLog).toContain("npx-args:tsx|scripts/.local-db-random-data.tmp.ts|");
-    expect(commandLog).toContain("history-env:1|2|10");
+    // Then Postgres is started, and the real seeder file runs with those counts
+    expect(log).toContain("docker:compose up -d --wait postgres");
+    const seedIndex = log.indexOf("npx:tsx scripts/local/seed-fake-history.ts");
+    expect(seedIndex).toBeGreaterThan(-1);
+    expect(log[seedIndex + 1]).toBe("env:1|2|10|");
+  });
 
-    expect(existsSync(capturedScriptPath)).toBe(true);
-    const generatedScript = readFileSync(capturedScriptPath, "utf8");
-    expect(generatedScript).toContain("history${userIndex}@atomicly.local");
-    expect(generatedScript).toContain("db.journalEntry.create");
-    expect(generatedScript).toContain("db.habitNote.create");
-    expect(generatedScript).toContain("db.lessonProgress.create");
-    expect(generatedScript).toContain("db.formationVerdict.create");
-    // The script should also seed at least one habit stack so demo data
-    // exercises the stack UI on Today and the Stack tab.
-    expect(generatedScript).toContain("stackNextId");
+  it("forwards accounts sub-commands to the accounts CLI", () => {
+    // When resetting every account back to the seed password
+    const log = runWithStubs(["accounts", "reset-password", "--all"]);
+
+    // Then the flag reaches accounts.ts untouched (not eaten by PowerShell)
+    expect(log).toContain("npx:tsx scripts/local/accounts.ts reset-password --all");
+  });
+
+  it("prepares a clean dev user, then runs Playwright with extra args and rate limiting off", () => {
+    // When running a focused E2E spec
+    const log = runWithStubs(["e2e", "e2e/todos.spec.ts", "--project=chromium"]);
+
+    // Then migrations, the dev-user reset and Playwright run in that order
+    const migrate = log.indexOf("npx:prisma migrate deploy");
+    const reset = log.indexOf("npx:tsx prisma/reset-dev-data.ts");
+    const playwright = log.indexOf("npx:playwright test e2e/todos.spec.ts --project=chromium");
+    expect(migrate).toBeGreaterThan(-1);
+    expect(reset).toBeGreaterThan(migrate);
+    expect(playwright).toBeGreaterThan(reset);
+    // And the app Playwright starts cannot rate-limit repeated sign-ins
+    expect(log[playwright + 1]).toBe("env:|||true");
   });
 });

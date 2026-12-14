@@ -49,7 +49,6 @@ next-env.d.ts
 /lib/generated/prisma
 
 # local database helper temp file
-/scripts/.local-db-random-data.tmp.ts
 
 # Azure deployment secrets
 .secrets/
