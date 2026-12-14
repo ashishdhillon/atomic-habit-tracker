@@ -16,6 +16,12 @@ The system SHALL let a signed-in user create and edit their own todos. A todo ha
 - optional recurrence;
 - zero or more linked habits and identities.
 
+A new todo SHALL be created from its title alone, using a quick-add box; every other field is set later by editing the todo.
+
+#### Scenario: Quick add from a title
+- **WHEN** the user types "Book dentist" in the quick-add box and presses Enter
+- **THEN** the todo is saved with only that title, no editor opens, and the box is cleared for the next todo
+
 #### Scenario: Create with a valid title
 - **WHEN** the user submits a new todo titled "Lay out running kit"
 - **THEN** the todo is saved with status todo and appears in their list
@@ -81,7 +87,7 @@ The system SHALL let the user allocate a todo to a calendar week, Monday to Sund
 
 #### Scenario: Allocate to this week
 - **WHEN** the user allocates an undated todo to the current week
-- **THEN** it appears in the Week view's "This week" lane and not under any specific day
+- **THEN** it appears in the Week view's Unscheduled row and not under any specific day
 
 ### Requirement: Time estimate
 The system SHALL let the user record an optional time estimate, in whole minutes from 1 to 1440, and show it on the todo.
@@ -106,7 +112,7 @@ The system SHALL let a todo link to zero or more of the user's habits, and to ze
 - **THEN** the link is rejected
 
 ### Requirement: Recurring todos regenerate as chores
-The system SHALL support recurrence: daily, weekly on chosen weekdays, or monthly on a day of the month. A recurring todo SHALL require a due date. Completing an occurrence SHALL create the next open occurrence, carrying over its title, notes, favourite flag, estimate, recurrence and links. Recurring todos SHALL NOT have streaks or cast identity votes.
+The system SHALL support recurrence: daily, weekly on chosen weekdays, monthly on a day of the month, or on a list of specific days (1 to 62, picked on a calendar). A recurring todo SHALL require a due date. A specific-days todo is one todo that comes back on each picked day, never a set of copies, and the series ends after its last picked day. Completing an occurrence SHALL create the next open occurrence, carrying over its title, notes, favourite flag, estimate, recurrence and links. Recurring todos SHALL NOT have streaks or cast identity votes.
 
 #### Scenario: Complete a weekly todo
 - **WHEN** a todo recurring every Monday and due this Monday is completed
@@ -119,6 +125,14 @@ The system SHALL support recurrence: daily, weekly on chosen weekdays, or monthl
 #### Scenario: Reopen a completed occurrence
 - **WHEN** the user reopens a completed recurring occurrence whose generated next occurrence is still open
 - **THEN** the generated occurrence is removed, so the series has one open occurrence
+
+#### Scenario: Complete a specific-days todo
+- **WHEN** a todo set to Monday, Wednesday and Friday of this week is completed on Monday
+- **THEN** a new open occurrence is due Wednesday, and completing Friday's occurrence creates no further occurrence
+
+#### Scenario: Delete one occurrence of a repeating todo
+- **WHEN** the user deletes an open repeating todo and chooses "Only this one"
+- **THEN** the series skips to its next due day; choosing "This and all future" deletes the todo instead
 
 #### Scenario: Complete an already-done occurrence
 - **WHEN** the user deletes the generated next occurrence and then moves the already-done occurrence to Done again
@@ -191,11 +205,19 @@ The system SHALL provide a Board view with To do, Doing and Done columns. Moving
 - **THEN** the todo is completed (or left as is) and Done stays sorted newest completion first
 
 ### Requirement: Week view
-The system SHALL provide a Week view of the current Monday-Sunday week with one column per day and a "This week" lane for allocated undated todos. Moving a card to a day SHALL set its due date to that day.
+The system SHALL provide a Week view of the current Monday-Sunday week with one column per day and an Unscheduled row holding every open undated todo. Moving a card to a day SHALL set its due date to that day; moving it to Unscheduled SHALL clear its due date. Each day SHALL show the later occurrences of repeating todos that fall on it, and SHALL offer a picker to add a new todo to that day or tick existing todos onto it.
 
 #### Scenario: Drag to Thursday
 - **WHEN** the user moves a card into the Thursday column
 - **THEN** its due date becomes this week's Thursday
+
+#### Scenario: Drag an undated todo onto a day
+- **WHEN** the user drags a card from the Unscheduled row onto Wednesday
+- **THEN** its due date becomes this week's Wednesday and it leaves the Unscheduled row
+
+#### Scenario: Pick todos for a day
+- **WHEN** the user opens Thursday's picker and ticks a todo that is already due Tuesday
+- **THEN** the todo is set to repeat on specific days, Tuesday and Thursday, without creating a copy
 
 #### Scenario: Done cards stay below open cards in a day
 - **WHEN** a Week day column holds both open and done todos and the user drops an open card onto a done card
