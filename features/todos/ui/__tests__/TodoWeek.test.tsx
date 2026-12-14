@@ -8,11 +8,12 @@ import type { StoreState, Todo } from "@/lib/types";
 import { TodoWeek } from "../week/TodoWeek";
 
 /**
- * Component tests for the Week tab: a "This week" lane plus Monday-Sunday
- * columns. Moving a todo onto a day sets its due date; moving it onto the lane
- * clears the date and keeps it in this week. Moves are driven through the
- * "Move to..." menu because jsdom cannot lay out drag-and-drop (see the
- * TodoBoard tests and `drop-target.test.ts`).
+ * Component tests for the Week tab: Monday-Sunday columns with an Unscheduled
+ * row underneath. Moving a todo onto a day sets its due date; moving it onto
+ * Unscheduled clears the date. "Add todo" on a day opens a picker to put
+ * existing todos on that day (several days per todo) or type a new one.
+ * Moves are driven through the "Move to..." menu because jsdom cannot lay out
+ * drag-and-drop (see the TodoBoard tests and `drop-target.test.ts`).
  */
 
 // Wednesday 9 January 2030; the week runs Monday 7 to Sunday 13.
@@ -46,16 +47,15 @@ describe("TodoWeek", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows a This week lane and seven day columns from Monday to Sunday", () => {
+  it("shows seven day columns from Monday to Sunday and an Unscheduled row below", () => {
     // Given / When: the week renders with no todos
     renderWeek([]);
 
-    // Then: the lane comes first, then Mon..Sun with their dates
+    // Then: Mon..Sun with their dates, then the Unscheduled row last
     const names = within(screen.getByRole("group", { name: "Todo week" }))
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
     expect(names).toEqual([
-      "This week no day yet",
       "Mon Jan 7",
       "Tue Jan 8",
       "Wed Jan 9",
@@ -63,50 +63,119 @@ describe("TodoWeek", () => {
       "Fri Jan 11",
       "Sat Jan 12",
       "Sun Jan 13",
+      "Unscheduled drag onto a day",
     ]);
   });
 
-  it("places dated todos on their day, week-only todos in the lane, and hides other weeks", () => {
-    // Given: todos for Monday, Wednesday, this week without a day, and next week
+  it("places dated todos on their day, every undated todo in Unscheduled, and hides other weeks", () => {
+    // Given: todos for Monday, Wednesday, two without a date (one planned for this week), and next week
     renderWeek([
       testTodo({ id: "m", title: "Monday task", dueDate: MONDAY }),
       testTodo({ id: "w", title: "Wednesday task", dueDate: TODAY }),
-      testTodo({ id: "l", title: "Some time", weekOf: MONDAY }),
+      testTodo({ id: "l", title: "Some time", weekOf: MONDAY, position: 1 }),
+      testTodo({ id: "u", title: "No plan", position: 2 }),
       testTodo({ id: "n", title: "Next week", dueDate: "2030-01-15" }),
     ]);
 
-    // Then: each sits in the right column and next week's is not shown
+    // Then: each sits in the right column, both undated todos can be dragged from Unscheduled
     expect(cardTitles("Mon")).toEqual(["Monday task"]);
     expect(cardTitles("Wed")).toEqual(["Wednesday task"]);
-    expect(cardTitles("This week")).toEqual(["Some time"]);
+    expect(cardTitles("Unscheduled")).toEqual(["Some time", "No plan"]);
     expect(screen.queryByText("Next week")).toBeNull();
   });
 
   it("sets the due date when a todo is moved onto a day", () => {
-    // Given: a todo in the lane and one already on Friday at position 3
+    // Given: an undated todo and one already on Friday at position 3
     const placeTodo = vi.fn(async () => true);
     renderWeek(
-      [testTodo({ id: "l", title: "Some time", weekOf: MONDAY }), testTodo({ id: "f", title: "Friday", dueDate: "2030-01-11", position: 3 })],
+      [testTodo({ id: "l", title: "Some time" }), testTodo({ id: "f", title: "Friday", dueDate: "2030-01-11", position: 3 })],
       { placeTodo },
     );
 
-    // When: the lane todo is moved to Friday
+    // When: the undated todo is moved to Friday
     moveVia("Some time", "Fri Jan 11");
 
     // Then: it gets Friday's date and goes below the existing card
     expect(placeTodo).toHaveBeenCalledWith("l", { dueDate: "2030-01-11" }, ["f", "l"]);
   });
 
-  it("clears the due date and keeps the week when a todo is moved onto the lane", () => {
+  it("clears the due date when a todo is moved onto Unscheduled", () => {
     // Given: a todo due on Tuesday
     const placeTodo = vi.fn(async () => true);
     renderWeek([testTodo({ id: "t", title: "Tuesday task", dueDate: "2030-01-08" })], { placeTodo });
 
-    // When: it is moved to This week
-    moveVia("Tuesday task", "This week");
+    // When: it is moved to Unscheduled
+    moveVia("Tuesday task", "Unscheduled");
 
-    // Then: the date is cleared and it is allocated to this Monday's week
-    expect(placeTodo).toHaveBeenCalledWith("t", { dueDate: null, weekOf: MONDAY }, ["t"]);
+    // Then: the date is cleared
+    expect(placeTodo).toHaveBeenCalledWith("t", { dueDate: null }, ["t"]);
+  });
+
+  it("moves only the dragged day of a todo picked for several days", async () => {
+    // Given: a todo due Monday that also comes back on Friday
+    const placeTodo = vi.fn(async () => true);
+    const updateTodo = vi.fn(async () => true);
+    renderWeek([testTodo({ id: "s", title: "Stretch", dueDate: MONDAY, recurrence: { kind: "dates", dates: [MONDAY, "2030-01-11"] } })], {
+      placeTodo,
+      updateTodo,
+    });
+
+    // When: Monday's card is moved to Wednesday
+    moveVia("Stretch", "Wed Jan 9");
+
+    // Then: Monday is swapped for Wednesday and Friday is kept
+    expect(updateTodo).toHaveBeenCalledWith("s", { dueDate: TODAY, recurrence: { kind: "dates", dates: [TODAY, "2030-01-11"] } });
+    await vi.waitFor(() => expect(placeTodo).toHaveBeenCalledWith("s", null, ["s"]));
+  });
+
+  it("shows where a repeating todo comes back later in the week, without a copy", () => {
+    // Given: a todo due Monday that repeats every Monday, Wednesday and Friday
+    renderWeek([testTodo({ id: "r", title: "Gym", dueDate: MONDAY, recurrence: { kind: "weekly", weekdays: [1, 3, 5] } })]);
+
+    // Then: Monday has the real card; Wednesday and Friday show "repeats" previews
+    expect(within(column("Mon")).getByRole("button", { name: `Move "Gym" to…` })).toBeTruthy();
+    expect(within(column("Wed")).getByRole("list", { name: "Repeats on Wed Jan 9" })).toBeTruthy();
+    expect(within(column("Fri")).getByRole("button", { name: "Gym" })).toBeTruthy();
+    expect(within(column("Tue")).queryByText("Gym")).toBeNull();
+  });
+
+  it("opens a day picker that puts existing todos on that day", () => {
+    // Given: an undated todo, one due Monday, and a weekly chore
+    const updateTodo = vi.fn(async () => true);
+    renderWeek(
+      [
+        testTodo({ id: "u", title: "Read" }),
+        testTodo({ id: "m", title: "Call mum", dueDate: MONDAY }),
+        testTodo({ id: "w", title: "Bins", dueDate: MONDAY, recurrence: { kind: "weekly", weekdays: [1] } }),
+      ],
+      { updateTodo },
+    );
+
+    // When: Wednesday's "Add todo" is opened and two todos are ticked
+    fireEvent.click(screen.getByRole("button", { name: "Add a todo to Wed Jan 9" }));
+    const dialog = screen.getByRole("dialog", { name: "Plan Wed Jan 9" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Read/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Call mum/ }));
+
+    // Then: the undated todo is due Wednesday, the Monday one now also comes back Wednesday,
+    // and the rule-based chore can't be picked here
+    expect(updateTodo).toHaveBeenCalledWith("u", { dueDate: TODAY, recurrence: null });
+    expect(updateTodo).toHaveBeenCalledWith("m", { dueDate: MONDAY, recurrence: { kind: "dates", dates: [MONDAY, TODAY] } });
+    expect((within(dialog).getByRole("button", { name: /^Bins/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("adds a brand-new todo straight onto the picked day", async () => {
+    // Given: the day picker for Friday
+    const createTodo = vi.fn(async () => true);
+    renderWeek([], { createTodo });
+    fireEvent.click(screen.getByRole("button", { name: "Add a todo to Fri Jan 11" }));
+
+    // When: a title is typed and submitted
+    fireEvent.change(screen.getByRole("textbox", { name: "New todo for Fri Jan 11" }), { target: { value: "Buy milk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    // Then: the todo is created due on Friday
+    await vi.waitFor(() => expect(createTodo).toHaveBeenCalledWith({ title: "Buy milk", dueDate: "2030-01-11" }));
   });
 
   it("highlights today's column", () => {
