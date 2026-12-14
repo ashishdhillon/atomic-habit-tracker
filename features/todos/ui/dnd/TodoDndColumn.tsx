@@ -1,7 +1,7 @@
 "use client";
 
-import { useDndContext, useDroppable } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useDroppable } from "@dnd-kit/core";
+import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Plus, Repeat } from "lucide-react";
 
 import { isOpenStatus } from "@/features/todos";
@@ -59,7 +59,7 @@ interface TodoDndColumnProps {
   allTargets: readonly MoveTarget[];
   onMoveTo: (todo: Todo, targetId: string) => void;
   onEdit: (todo: Todo) => void;
-  /** When set, the column shows an "Add todo" button that calls this (Week view day picker). */
+  /** When set, the column shows an "Add a todo" button that calls this (Week view day picker). */
   onPick?: (columnId: string) => void;
 }
 
@@ -69,8 +69,8 @@ interface TodoDndColumnProps {
  * (on the column or on one of its cards), so it is clear where the card will land.
  */
 export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onEdit, onPick }: TodoDndColumnProps) {
-  const { setNodeRef } = useDroppable({ id: columnDropId(column.id), data: { columnId: column.id } });
-  const { over, active } = useDndContext();
+  // `useDroppable` already reports the drag state, without re-rendering on every pointer move.
+  const { setNodeRef, over, active } = useDroppable({ id: columnDropId(column.id), data: { columnId: column.id } });
   const isTarget = Boolean(active) && over?.data.current?.columnId === column.id;
   const headingId = `todo-column-${column.id}`;
   const targets = allTargets.filter((target) => target.id !== column.id);
@@ -96,7 +96,12 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
           {column.todos.length + upcoming.length}
         </span>
       </header>
-      <SortableContext id={column.id} items={column.todos.map((todo) => todo.id)} strategy={verticalListSortingStrategy}>
+      {/* The wide Unscheduled row wraps into a grid, so its cards shift into neighbouring grid slots. */}
+      <SortableContext
+        id={column.id}
+        items={column.todos.map((todo) => todo.id)}
+        strategy={column.wide ? rectSortingStrategy : verticalListSortingStrategy}
+      >
         <ul className={styles.cards}>
           {column.todos.map((todo, index) => (
             <TodoCard
@@ -130,7 +135,7 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
       {onPick ? (
         <button type="button" className={styles.pick} onClick={() => onPick(column.id)} aria-label={`Add a todo to ${name}`}>
           <Plus aria-hidden="true" size={14} strokeWidth={2} />
-          Add todo
+          Add a todo
         </button>
       ) : null}
     </section>

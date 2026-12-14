@@ -62,6 +62,8 @@ export function TodoDndColumns({ label, columns: grid, today, habits, onMove, on
   const rootRef = useRef<HTMLDivElement>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
+  // Whether the last drop landed in its own column (so the overlay glides into place).
+  const [glide, setGlide] = useState(false);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: MOUSE_ACTIVATION }),
     useSensor(TouchSensor, { activationConstraint: TOUCH_ACTIVATION }),
@@ -81,13 +83,18 @@ export function TodoDndColumns({ label, columns: grid, today, habits, onMove, on
     setActiveId(null);
     setOverColumnId(null);
   };
-  const onDragStart = ({ active }: DragStartEvent) => setActiveId(String(active.id));
+  const onDragStart = ({ active }: DragStartEvent) => {
+    setGlide(false);
+    setActiveId(String(active.id));
+  };
   const onDragOver = ({ over }: DragOverEvent) => setOverColumnId(overOf(over)?.columnId ?? null);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    endDrag();
     const todo = todoById.get(String(active.id));
     const drop = resolveDrop(columns, String(active.id), overOf(over));
+    // Chosen before the drag state is cleared, so the overlay still knows how to land.
+    setGlide(Boolean(todo && drop && columnOf(todo) === drop.columnId));
+    endDrag();
     if (todo && drop) {
       void onMove(todo, { columnId: drop.columnId, orderedIds: drop.orderedIds, changedColumn: columnOf(todo) !== drop.columnId });
     }
@@ -123,7 +130,9 @@ export function TodoDndColumns({ label, columns: grid, today, habits, onMove, on
   // Dropping into the same column glides the copy into its new slot. Dropping
   // into another column skips that glide: the card is re-drawn in its new
   // column straight away, instead of visibly flying back to where it started.
-  const sameColumn = activeTodo !== undefined && overColumnId === columnOf(activeTodo);
+  // While dragging this follows the hovered column; on drop, the choice saved
+  // in onDragEnd is used, because the drag state has been cleared by then.
+  const sameColumn = activeTodo ? overColumnId === columnOf(activeTodo) : glide;
 
   const renderColumn = (column: TodoColumnSpec, pick?: (columnId: string) => void) => (
     <TodoDndColumn

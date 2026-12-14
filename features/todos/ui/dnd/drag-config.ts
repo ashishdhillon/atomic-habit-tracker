@@ -10,12 +10,13 @@ const COLUMN_PREFIX = "column:";
  * wins, and a card under the pointer beats the column around it so the card
  * lands at that exact spot. This stops the "flies back" effect, where the
  * nearest-corner maths picked a card in the old column even though the
- * pointer was clearly over the new one. The keyboard has no pointer, so it
- * falls back to the nearest corners.
+ * pointer was clearly over the new one. A pointer outside every column is
+ * over nothing, so letting go there cancels the move. The keyboard has no
+ * pointer, so it falls back to the nearest corners.
  */
 export const pointerFirstCollision: CollisionDetection = (args) => {
+  if (!args.pointerCoordinates) return closestCorners(args);
   const hits = pointerWithin(args);
-  if (hits.length === 0) return closestCorners(args);
   const cards = hits.filter((hit) => !String(hit.id).startsWith(COLUMN_PREFIX));
   return cards.length > 0 ? cards : hits;
 };
