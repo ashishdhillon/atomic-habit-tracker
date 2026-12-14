@@ -55,6 +55,16 @@ describe("picking days for a todo on the Week view", () => {
     expect(removeScheduledDay(twoDays, FRI)).toEqual({ dueDate: MON, recurrence: null });
     expect(removeScheduledDay(testTodo({ dueDate: MON }), MON)).toEqual({ dueDate: null, recurrence: null });
   });
+
+  it("never brings a series back onto a day that was already completed", () => {
+    // Given: a Monday/Friday series whose Monday is done, so the open todo is due Friday
+    const successor = testTodo({ dueDate: FRI, recurrence: { kind: "dates", dates: [MON, FRI] } });
+    // When: Friday is taken off
+    // Then: nothing is left to do (it does not fall back to the done Monday)
+    expect(removeScheduledDay(successor, FRI)).toEqual({ dueDate: null, recurrence: null });
+    // And: adding Wednesday keeps Friday, drops done Monday, and makes Wednesday next
+    expect(addScheduledDay(successor, WED)).toEqual({ dueDate: WED, recurrence: { kind: "dates", dates: [WED, FRI] } });
+  });
 });
 
 describe("dragging a specific-days todo to another day", () => {

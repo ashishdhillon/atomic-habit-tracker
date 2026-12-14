@@ -33,9 +33,17 @@ export function canPickDays(todo: Todo): boolean {
   return todo.recurrence === null || todo.recurrence.kind === "dates";
 }
 
-/** A list of picked days as the edit to save: one day is a plain due date, several are a series. */
-function scheduleFor(days: string[], current: Todo): TodoPatch {
-  const sorted = Array.from(new Set(days)).sort();
+/**
+ * A list of picked days as the edit to save: one day is a plain due date,
+ * several are a series. In a series, days before the open occurrence were
+ * already completed, so they are dropped (otherwise the open todo could fall
+ * back onto a done day); only `picked`, a day chosen right now, may be earlier.
+ */
+function scheduleFor(days: string[], current: Todo, picked?: string): TodoPatch {
+  const floor = current.recurrence?.kind === "dates" ? current.dueDate : null;
+  const sorted = Array.from(new Set(days))
+    .filter((day) => !floor || day >= floor || day === picked)
+    .sort();
   if (sorted.length === 0) return { dueDate: null, recurrence: null };
   if (sorted.length === 1) return { dueDate: sorted[0], recurrence: null };
   // Keep the open row on its current day when it is still picked; otherwise
@@ -52,7 +60,7 @@ function scheduleFor(days: string[], current: Todo): TodoPatch {
  */
 export function addScheduledDay(todo: Todo, day: string): TodoPatch | null {
   if (!canPickDays(todo) || isScheduledOn(todo, day)) return null;
-  const patch = scheduleFor([...scheduledDays(todo), day], todo);
+  const patch = scheduleFor([...scheduledDays(todo), day], todo, day);
   if (todo.dueDate && day < todo.dueDate) return { ...patch, dueDate: day };
   return patch;
 }
@@ -75,7 +83,7 @@ export function removeScheduledDay(todo: Todo, day: string): TodoPatch | null {
 export function moveScheduledDay(todo: Todo, day: string): TodoPatch | null {
   if (todo.recurrence?.kind !== "dates" || !todo.dueDate || todo.dueDate === day) return null;
   const from = todo.dueDate;
-  const patch = scheduleFor([...todo.recurrence.dates.filter((item) => item !== from), day], todo);
+  const patch = scheduleFor([...todo.recurrence.dates.filter((item) => item !== from), day], todo, day);
   return day < from ? { ...patch, dueDate: day } : patch;
 }
 
