@@ -38,4 +38,13 @@ describe("saving a specific-days todo from the editor", () => {
     // Then: it does not fall back onto a done day
     expect(draft).toMatchObject({ dueDate: null, recurrence: null });
   });
+
+  it("keeps a completed card's date and days when only the title changes", () => {
+    // Given: a done Mon/Wed card that was moved to Friday on the Week view
+    const done = testTodo({ status: "done", completedOn: MON, dueDate: FRI, recurrence: { kind: "dates", dates: [MON, WED] } });
+    // When: just the title is edited and saved
+    const draft = formToDraft({ ...todoToForm(done), title: "Renamed" }, TODAY, done);
+    // Then: it stays on Friday with its days, so it doesn't vanish from the Week
+    expect(draft).toMatchObject({ dueDate: FRI, recurrence: { kind: "dates", dates: [MON, WED] } });
+  });
 });

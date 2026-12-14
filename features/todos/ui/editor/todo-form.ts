@@ -132,11 +132,17 @@ function recurrenceOf(form: TodoFormState): TodoRecurrence | null {
  * edit never moves the todo back onto them. A day newly picked before it is a
  * deliberate reschedule and becomes the next due day. If only completed picks
  * are left, the todo is left without a date.
+ *
+ * A completed card is history (its open successor carries the series), so an
+ * edit that leaves its picked days alone keeps its date and days as they are.
  */
 function pickedSchedule(form: TodoFormState, today: string, current?: Todo): Pick<TodoDraft, "dueDate" | "recurrence"> {
   const previous = current?.recurrence?.kind === "dates" ? current.recurrence.dates : [];
-  const open = previous.length > 0 ? (current?.dueDate ?? null) : null;
   const dates = Array.from(new Set(form.dates)).sort();
+  if (current?.status === "done" && previous.length > 0 && dates.join() === [...previous].sort().join()) {
+    return { dueDate: current.dueDate, recurrence: current.recurrence };
+  }
+  const open = previous.length > 0 && current?.status !== "done" ? (current?.dueDate ?? null) : null;
   // Days still to do: the open one or later, plus any newly picked earlier day.
   const upcoming = dates.filter((day) => !open || day >= open || !previous.includes(day));
   if (upcoming.length === 0) return { dueDate: null, recurrence: null };
