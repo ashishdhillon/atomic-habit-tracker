@@ -11,7 +11,7 @@
 import type { Todo, TodoPatch } from "@/lib/types";
 
 import { mondayOf } from "./day-keys";
-import { nextDueDate } from "./recurrence";
+import { nextDueDate, occurrencesBetween } from "./recurrence";
 
 /** The days a todo is scheduled on that we know about without asking the server. */
 function scheduledDays(todo: Todo): string[] {
@@ -19,9 +19,29 @@ function scheduledDays(todo: Todo): string[] {
   return todo.dueDate ? [todo.dueDate] : [];
 }
 
-/** True when the todo is due on `day`, or `day` is one of its picked days. */
+/**
+ * True when the todo still comes up on `day`: its open occurrence is due
+ * then, or a later occurrence (a picked day or the repeat rule) falls on it.
+ * Days before the open occurrence were already completed, so they don't count.
+ */
 export function isScheduledOn(todo: Todo, day: string): boolean {
-  return todo.dueDate === day || (todo.recurrence?.kind === "dates" && todo.recurrence.dates.includes(day));
+  const { dueDate, recurrence } = todo;
+  if (dueDate === day) return true;
+  if (!recurrence) return false;
+  if (recurrence.kind === "dates") return recurrence.dates.includes(day) && (!dueDate || day > dueDate);
+  return dueDate !== null && day > dueDate && occurrencesBetween(recurrence, dueDate, day, day).length > 0;
+}
+
+/**
+ * True when dragging a "specific days" todo from its open day to `day` would
+ * jump over another picked day that is still to do. The open row would then
+ * become due on that skipped day, so the card would not land where it was
+ * dropped; the Week view refuses such a move instead.
+ */
+export function passesOpenDay(todo: Todo, day: string): boolean {
+  const { dueDate, recurrence } = todo;
+  if (recurrence?.kind !== "dates" || !dueDate || day <= dueDate) return false;
+  return recurrence.dates.some((picked) => picked > dueDate && picked < day);
 }
 
 /**

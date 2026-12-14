@@ -14,6 +14,7 @@ export {
   canPickDays,
   isScheduledOn,
   moveScheduledDay,
+  passesOpenDay,
   removeScheduledDay,
   skipOccurrence,
 } from "./model/todo-schedule";

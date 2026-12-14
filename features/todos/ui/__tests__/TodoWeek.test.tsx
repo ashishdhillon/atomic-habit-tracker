@@ -123,9 +123,30 @@ describe("TodoWeek", () => {
     // When: Monday's card is moved to Wednesday
     moveVia("Stretch", "Wed Jan 9");
 
-    // Then: Monday is swapped for Wednesday and Friday is kept
+    // Then: Monday is swapped for Wednesday and Friday is kept, and the card is
+    // placed straight away (queued behind the edit) rather than after it saves
     expect(updateTodo).toHaveBeenCalledWith("s", { dueDate: TODAY, recurrence: { kind: "dates", dates: [TODAY, "2030-01-11"] } });
-    await vi.waitFor(() => expect(placeTodo).toHaveBeenCalledWith("s", null, ["s"]));
+    expect(placeTodo).toHaveBeenCalledWith("s", null, ["s"]);
+  });
+
+  it("refuses to drag a picked day past another day still to do", () => {
+    // Given: a todo due Monday that also comes back on Wednesday
+    const placeTodo = vi.fn(async () => true);
+    const updateTodo = vi.fn(async () => true);
+    const showToast = vi.fn();
+    renderWeek([testTodo({ id: "s", title: "Stretch", dueDate: MONDAY, recurrence: { kind: "dates", dates: [MONDAY, TODAY] } })], {
+      placeTodo,
+      updateTodo,
+      showToast,
+    });
+
+    // When: Monday's card is moved to Friday, beyond Wednesday
+    moveVia("Stretch", "Fri Jan 11");
+
+    // Then: nothing is saved and the user is told why
+    expect(updateTodo).not.toHaveBeenCalled();
+    expect(placeTodo).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith("Can't move past another planned day", expect.any(String));
   });
 
   it("shows where a repeating todo comes back later in the week, without a copy", () => {

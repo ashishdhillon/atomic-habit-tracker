@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
-import { groupForWeek, moveScheduledDay } from "@/features/todos";
+import { groupForWeek, moveScheduledDay, passesOpenDay } from "@/features/todos";
 import { fmt } from "@/lib/helpers";
 import type { Habit, Todo } from "@/lib/types";
 
@@ -33,7 +33,7 @@ interface TodoWeekProps {
  * Loaded on demand by TodosView.
  */
 export function TodoWeek({ todos, today, habits, onEdit }: TodoWeekProps) {
-  const { placeTodo, updateTodo } = useStoreContext();
+  const { placeTodo, updateTodo, showToast } = useStoreContext();
   const [pickingDay, setPickingDay] = useState<string | null>(null);
   const { days, unscheduled } = groupForWeek(todos, today);
   const columns = days.map((day) => ({
@@ -58,10 +58,19 @@ export function TodoWeek({ todos, today, habits, onEdit }: TodoWeekProps) {
   // A "specific days" todo swaps just the dragged day, so the rest of its series stays.
   const onMove = async (todo: Todo, drop: { columnId: string; orderedIds: string[]; changedColumn: boolean }) => {
     const dueDate = drop.columnId === UNSCHEDULED_ID ? null : drop.columnId;
+    if (drop.changedColumn && dueDate && passesOpenDay(todo, dueDate)) {
+      // Jumping over another unfinished day would land the card on that day instead.
+      showToast("Can't move past another planned day", "Take that day off first, or move this one a day at a time.");
+      return false;
+    }
     const seriesMove = drop.changedColumn && dueDate ? moveScheduledDay(todo, dueDate) : null;
     if (seriesMove) {
-      const saved = await updateTodo(todo.id, seriesMove);
-      return saved && placeTodo(todo.id, null, drop.orderedIds);
+      // Both are queued right now, in this order, so the placement saves after the date
+      // change and a quick reorder made while it saves is never overwritten by this one.
+      const saving = updateTodo(todo.id, seriesMove);
+      const placing = placeTodo(todo.id, null, drop.orderedIds);
+      const [saved, placed] = await Promise.all([saving, placing]);
+      return saved && placed;
     }
     return placeTodo(todo.id, drop.changedColumn ? { dueDate } : null, drop.orderedIds);
   };

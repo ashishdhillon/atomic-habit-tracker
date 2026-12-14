@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { testTodo } from "@/lib/test/fixtures";
 
-import { addScheduledDay, moveScheduledDay, removeScheduledDay, skipOccurrence } from "../todo-schedule";
+import {
+  addScheduledDay,
+  isScheduledOn,
+  moveScheduledDay,
+  passesOpenDay,
+  removeScheduledDay,
+  skipOccurrence,
+} from "../todo-schedule";
 
 // 2030-01-07 is a Monday.
 const MON = "2030-01-07";
@@ -64,6 +71,35 @@ describe("picking days for a todo on the Week view", () => {
     expect(removeScheduledDay(successor, FRI)).toEqual({ dueDate: null, recurrence: null });
     // And: adding Wednesday keeps Friday, drops done Monday, and makes Wednesday next
     expect(addScheduledDay(successor, WED)).toEqual({ dueDate: WED, recurrence: { kind: "dates", dates: [WED, FRI] } });
+  });
+
+  it("lets a completed day be picked again", () => {
+    // Given: a Monday/Friday series whose Monday is done, so it is open on Friday
+    const successor = testTodo({ dueDate: FRI, recurrence: { kind: "dates", dates: [MON, FRI] } });
+    // When / Then: Monday no longer counts as planned, and picking it again makes it next
+    expect(isScheduledOn(successor, MON)).toBe(false);
+    expect(addScheduledDay(successor, MON)).toEqual({ dueDate: MON, recurrence: { kind: "dates", dates: [MON, FRI] } });
+  });
+
+  it("counts only today's and later occurrences of a rule-based repeat", () => {
+    // Given: a weekly Monday/Friday chore currently due Friday
+    const chore = testTodo({ dueDate: FRI, recurrence: { kind: "weekly", weekdays: [1, 5] } });
+    // When / Then: the open Friday and next Monday count; the earlier Monday does not
+    expect(isScheduledOn(chore, FRI)).toBe(true);
+    expect(isScheduledOn(chore, "2030-01-14")).toBe(true);
+    expect(isScheduledOn(chore, MON)).toBe(false);
+    expect(isScheduledOn(chore, WED)).toBe(false);
+  });
+});
+
+describe("refusing a drag that would skip a planned day", () => {
+  it("flags moving the open day past another day still to do", () => {
+    // Given: a todo due Monday that also comes back Wednesday
+    const todo = testTodo({ dueDate: MON, recurrence: { kind: "dates", dates: [MON, WED] } });
+    // When / Then: dragging Monday to Friday passes Wednesday; to Tuesday does not
+    expect(passesOpenDay(todo, FRI)).toBe(true);
+    expect(passesOpenDay(todo, "2030-01-08")).toBe(false);
+    expect(passesOpenDay(testTodo({ dueDate: MON }), FRI)).toBe(false);
   });
 });
 
