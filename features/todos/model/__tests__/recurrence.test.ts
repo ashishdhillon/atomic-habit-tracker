@@ -188,6 +188,14 @@ describe("occurrences inside a date range (occurrencesBetween)", () => {
     // Then: only the day inside the range is listed
     expect(days).toEqual(["2030-01-08"]);
   });
+
+  it("still lists this week's days for a daily chore overdue by more than a year", () => {
+    // Given: a daily chore first due in 2028, about two years before the range
+    // When: the week of Mon 7th to Sun 13th January 2030 is listed
+    const days = occurrencesBetween({ kind: "daily" }, "2028-01-01", "2030-01-07", "2030-01-13");
+    // Then: every day of that week is shown
+    expect(days).toEqual(["2030-01-07", "2030-01-08", "2030-01-09", "2030-01-10", "2030-01-11", "2030-01-12", "2030-01-13"]);
+  });
 });
 
 describe("recurring todo detection", () => {

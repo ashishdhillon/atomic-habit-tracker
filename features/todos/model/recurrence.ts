@@ -51,8 +51,11 @@ export function nextDueDate(recurrence: TodoRecurrence, fromDueDate: string): st
  */
 export function occurrencesBetween(recurrence: TodoRecurrence, firstDue: string, start: string, end: string): string[] {
   const days: string[] = [];
-  let day: string | null = firstDue;
-  // A week holds at most seven days, and a "dates" list is capped, so this stays short.
+  // Every rule depends only on the day it starts from, so a long-overdue todo
+  // jumps straight to its first occurrence on or after `start` instead of
+  // walking through every missed day (which could exhaust the guard below).
+  let day: string | null = firstDue < start ? nextDueDate(recurrence, addDays(start, -1)) : firstDue;
+  // From there a week holds at most seven days, and a "dates" list is capped, so this stays short.
   for (let guard = 0; day !== null && day <= end && guard < 400; guard += 1) {
     if (day >= start) days.push(day);
     day = nextDueDate(recurrence, day);
