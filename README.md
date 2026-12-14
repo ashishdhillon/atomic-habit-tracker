@@ -78,49 +78,17 @@ The local PostgreSQL container binds to host port `55432` to avoid conflicts wit
 
 ## Local Database Scripts
 
-The project includes a PowerShell database helper at `scripts/local-db.ps1`. It only runs destructive data operations against the local Docker database URL on `localhost:55432`.
-
-Common commands:
+`scripts/local-db.ps1` is the one entry point for the local database, test accounts and local E2E runs. Run it with no arguments for a menu. It only ever touches a local `atomicly` database.
 
 ```powershell
-.\scripts\local-db.ps1 setup
-.\scripts\local-db.ps1 migrate-deploy
-.\scripts\local-db.ps1 migrate-dev -MigrationName add-example-field
-.\scripts\local-db.ps1 seed
-.\scripts\local-db.ps1 clean
-.\scripts\local-db.ps1 reset
-.\scripts\local-db.ps1 random-data -Users 5 -HabitsPerUser 8 -Days 45
-.\scripts\local-db.ps1 randomize -CleanFirst -Force -Users 5 -HabitsPerUser 8 -Days 45
-.\scripts\local-db.ps1 fake-history -CleanFirst -Force -Users 3 -HabitsPerUser 8 -Days 120
+.\scripts\local-db.ps1 setup                      # Postgres + migrations + dev account
+.\scripts\local-db.ps1 accounts                   # list local accounts and their passwords
+.\scripts\local-db.ps1 random-data 5 8 45         # demo users, habits, days of history
+.\scripts\local-db.ps1 e2e --project=chromium     # clean dev user, then Playwright
+.\scripts\local-db.ps1 serve                      # dev server for manual testing
 ```
 
-Equivalent npm shortcuts:
-
-```powershell
-npm run db:local
-npm run db:clean
-npm run db:random -- -Users 5 -HabitsPerUser 8 -Days 45
-npm run db:fake-history -- -Users 3 -HabitsPerUser 8 -Days 120
-```
-
-Use the direct PowerShell command, not `npm run`, when passing switch flags such as `-CleanFirst` or `-Force`.
-
-Script actions:
-
-| Action | Purpose |
-| --- | --- |
-| `up` | Start the local PostgreSQL container. |
-| `down` | Stop the Docker Compose stack. |
-| `logs` | Tail local PostgreSQL logs. |
-| `setup` | Start PostgreSQL, apply committed migrations, and seed the dev user. |
-| `clean` | Delete all local app data after confirmation. Use `-Force` to skip the prompt. |
-| `reset` | Recreate the Docker volume, apply migrations, and seed the dev user. |
-| `migrate-dev` | Create/apply a new local Prisma migration. Pass `-MigrationName <name>`. |
-| `migrate-deploy` | Apply committed migrations to the local database. |
-| `seed` | Run `prisma/seed.ts`. |
-| `random-data`, `randomize`, `randomize-data` | Generate demo users, habits, check-ins, journal entries, reviews, lessons, and formation verdicts. Use `-CleanFirst -Force` for a fresh randomized local dataset. |
-| `fake-history`, `history-data` | Generate richer historical users with past habits, notes, check-ins, journals, weekly reviews, lesson progress, and formation verdicts for analytics/history testing. |
-
+See [`scripts/README.md`](scripts/README.md) for every command, the npm shortcuts and the seeded accounts.
 ## Validation
 
 Run a focused test file while iterating:
