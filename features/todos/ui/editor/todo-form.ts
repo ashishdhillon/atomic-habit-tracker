@@ -4,9 +4,11 @@
  * them into the draft/patch the store sends. Pure: no React, no I/O.
  */
 
-import { addDays, ESTIMATE_MAX_MINUTES, mondayOf, NOTES_MAX, TITLE_MAX } from "@/features/todos";
-import { fmt } from "@/lib/helpers";
+import { addDays, ESTIMATE_MAX_MINUTES, mondayOf, NOTES_MAX, SCHEDULE_DATES_MAX, TITLE_MAX } from "@/features/todos";
+import { fmt, todayKey } from "@/lib/helpers";
 import type { Todo, TodoDraft, TodoRecurrence } from "@/lib/types";
+
+import { nextPickedDay } from "./date-picks";
 
 export type RecurrenceKind = "none" | TodoRecurrence["kind"];
 
@@ -25,11 +27,13 @@ export interface TodoFormState {
   weekdays: number[];
   /** Monthly repeat day of the month, as typed. */
   monthDay: string;
+  /** "On specific days": the picked calendar days (YYYY-MM-DD). */
+  dates: string[];
   habitIds: string[];
   identities: string[];
 }
 
-export type TodoFormField = "title" | "notes" | "estimate" | "recurrence" | "weekdays" | "monthDay";
+export type TodoFormField = "title" | "notes" | "estimate" | "recurrence" | "weekdays" | "monthDay" | "dates";
 export type TodoFormErrors = Partial<Record<TodoFormField, string>>;
 
 /** The form for a brand-new todo. */
@@ -44,6 +48,7 @@ export function emptyTodoForm(): TodoFormState {
     recurrenceKind: "none",
     weekdays: [],
     monthDay: "1",
+    dates: [],
     habitIds: [],
     identities: [],
   };
@@ -62,6 +67,7 @@ export function todoToForm(todo: Todo): TodoFormState {
     recurrenceKind: recurrence?.kind ?? "none",
     weekdays: recurrence?.kind === "weekly" ? [...recurrence.weekdays] : [],
     monthDay: recurrence?.kind === "monthly" ? String(recurrence.day) : "1",
+    dates: recurrence?.kind === "dates" ? [...recurrence.dates] : [],
     habitIds: [...todo.habitIds],
     identities: [...todo.identities],
   };
@@ -86,7 +92,14 @@ export function validateTodoForm(form: TodoFormState): TodoFormErrors {
       errors.estimate = `Use whole minutes from 1 to ${ESTIMATE_MAX_MINUTES}.`;
     }
   }
-  if (form.recurrenceKind !== "none" && !form.dueDate) errors.recurrence = "A repeating todo needs a due date.";
+  // "On specific days" takes its due date from the picked days, so it needs no separate one.
+  if (form.recurrenceKind !== "none" && form.recurrenceKind !== "dates" && !form.dueDate) {
+    errors.recurrence = "A repeating todo needs a due date.";
+  }
+  if (form.recurrenceKind === "dates") {
+    if (form.dates.length === 0) errors.dates = "Pick at least one day.";
+    else if (form.dates.length > SCHEDULE_DATES_MAX) errors.dates = `Pick at most ${SCHEDULE_DATES_MAX} days.`;
+  }
   if (form.recurrenceKind === "weekly" && form.weekdays.length === 0) errors.weekdays = "Pick at least one weekday.";
   if (form.recurrenceKind === "monthly") {
     const day = wholeNumber(form.monthDay);
@@ -109,16 +122,32 @@ function recurrenceOf(form: TodoFormState): TodoRecurrence | null {
   }
 }
 
+/**
+ * Due date and repeat for "On specific days". One picked day is just a plain
+ * due date; several make a series due on the next picked day from today (or
+ * from the current due day, when that is earlier and still open).
+ */
+function pickedSchedule(form: TodoFormState, today: string): Pick<TodoDraft, "dueDate" | "recurrence"> {
+  const dates = Array.from(new Set(form.dates)).sort();
+  if (dates.length === 1) return { dueDate: dates[0], recurrence: null };
+  const from = form.dueDate && form.dueDate < today ? form.dueDate : today;
+  return { dueDate: nextPickedDay(dates, from), recurrence: { kind: "dates", dates } };
+}
+
 /** Turn a valid form into what the store sends (all fields, so edits are complete). */
-export function formToDraft(form: TodoFormState): Required<Omit<TodoDraft, "status">> {
+export function formToDraft(form: TodoFormState, today: string = todayKey()): Required<Omit<TodoDraft, "status">> {
+  const schedule =
+    form.recurrenceKind === "dates"
+      ? pickedSchedule(form, today)
+      : { dueDate: form.dueDate || null, recurrence: recurrenceOf(form) };
   return {
     title: form.title.trim(),
     notes: form.notes.trim(),
     favorite: form.favorite,
-    dueDate: form.dueDate || null,
+    dueDate: schedule.dueDate ?? null,
     weekOf: form.weekOf || null,
     estimateMinutes: form.estimate.trim() ? Number(form.estimate.trim()) : null,
-    recurrence: recurrenceOf(form),
+    recurrence: schedule.recurrence ?? null,
     habitIds: form.habitIds,
     identities: form.identities,
   };

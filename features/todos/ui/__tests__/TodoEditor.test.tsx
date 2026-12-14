@@ -224,6 +224,50 @@ describe("TodoEditor", () => {
       });
       expect(onClose).toHaveBeenCalled();
     });
+
+    it("schedules one todo on several picked days without copying it", async () => {
+      // Given: today is Wednesday 9 January 2030 and a todo is due today
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2030, 0, 9, 12));
+      const todo = testTodo({ id: "todo_a", title: "Stretch", dueDate: "2030-01-09" });
+      const updateTodo = vi.fn(async () => true);
+      renderEditor({ updateTodo, todos: [todo] }, todo);
+
+      // When: "On specific days" is chosen, the rest of this week's weekdays and next Monday are picked
+      fireEvent.change(screen.getByRole("combobox", { name: /repeats/i }), { target: { value: "dates" } });
+      fireEvent.click(screen.getByRole("button", { name: "Weekdays this week" }));
+      fireEvent.click(screen.getByRole("button", { name: "Monday, January 14" }));
+      await act(async () => {
+        fireEvent.click(saveButton(/save changes/i));
+      });
+
+      // Then: the separate due-date box is hidden, and the store gets one todo due today
+      // that comes back on each picked day
+      expect(screen.queryByLabelText(/due date/i)).toBeNull();
+      expect(updateTodo).toHaveBeenCalledWith(
+        "todo_a",
+        expect.objectContaining({
+          dueDate: "2030-01-09",
+          recurrence: { kind: "dates", dates: ["2030-01-09", "2030-01-10", "2030-01-11", "2030-01-14"] },
+        }),
+      );
+      vi.useRealTimers();
+    });
+
+    it("needs at least one picked day and blocks days in the past", () => {
+      // Given: today is Wednesday 9 January 2030 and a new todo set to "On specific days"
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2030, 0, 9, 12));
+      renderEditor();
+      type(titleBox(), "Stretch");
+      fireEvent.change(screen.getByRole("combobox", { name: /repeats/i }), { target: { value: "dates" } });
+
+      // Then: no day picked is an error, and Tuesday (yesterday) can't be picked
+      expect(screen.getByText("Pick at least one day.")).toBeTruthy();
+      expect((screen.getByRole("button", { name: "Tuesday, January 8" }) as HTMLButtonElement).disabled).toBe(true);
+      expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
+      vi.useRealTimers();
+    });
   });
 
   describe("caps", () => {
