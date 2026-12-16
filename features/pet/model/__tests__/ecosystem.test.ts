@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { mulberry32 } from "../genome";
-import { createEcosystem, scoreActions, stepEcosystem, NEEDS, type EcosystemState } from "../ecosystem";
+import { createEcosystem,
+  syncEcosystemHunger, scoreActions, stepEcosystem, NEEDS, type EcosystemState } from "../ecosystem";
 import { personalityFor, TRAIT_COUNT, TRAITS } from "../personality";
 import { generateWorld } from "../world";
 
@@ -105,5 +106,17 @@ describe("ecosystem", () => {
     expect(best).toBe("drink");
     // A lone pet has nobody to chat with.
     expect(scores.chat).toBe(0);
+  });
+});
+
+describe("fullness/hunger sync (#71)", () => {
+  it("seeds agent hunger from satietyRatio and updates it via syncEcosystemHunger", () => {
+    const world = generateWorld(1234);
+    const state = createEcosystem(world, [{ id: "p1", name: "Pip", seed: 42, satietyRatio: 0.35 }]);
+    expect(state.agents[0]?.needs.hunger).toBe(35);
+
+    const synced = syncEcosystemHunger(state, [{ id: "p1", satietyRatio: 0.85 }]);
+    expect(synced.agents[0]?.needs.hunger).toBe(85);
+    expect(syncEcosystemHunger(synced, [{ id: "p1", satietyRatio: 0.85 }])).toBe(synced);
   });
 });

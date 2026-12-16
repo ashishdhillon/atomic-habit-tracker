@@ -128,6 +128,8 @@ export interface EcosystemPet {
   id: string;
   name: string;
   seed: number;
+  /** Initial fullness ratio (0..1) from persisted pet vitals, mapped to 0..100 hunger. */
+  satietyRatio?: number;
 }
 
 /** Build the starting ecosystem for a world and its pets. Deterministic. */
@@ -148,6 +150,9 @@ export function createEcosystem(world: World, pets: readonly EcosystemPet[]): Ec
       const personality = personalityFor(pet.seed);
       const petRng = mulberry32(deriveSeed(pet.seed, "eco-start"));
       const needs = Object.fromEntries(NEEDS.map((n) => [n, randInt(petRng, 55, 95)])) as Record<NeedId, number>;
+      if (pet.satietyRatio !== undefined) {
+        needs.hunger = clamp(Math.round(pet.satietyRatio * 100));
+      }
       const x = randInt(petRng, 60, WORLD_WIDTH - 60);
       return {
         id: pet.id,
@@ -326,4 +331,22 @@ export function stepEcosystem(prev: EcosystemState, dt: number, rng: () => numbe
 /** The lowest need, used for a quick status icon. */
 export function lowestNeed(agent: Agent): NeedId {
   return NEEDS.reduce((a, b) => (agent.needs[b] < agent.needs[a] ? b : a));
+}
+
+/** Sync each agent's hunger need to its companion's real fullness ratio (0..1 -> 0..100). */
+export function syncEcosystemHunger(
+  state: EcosystemState,
+  pets: readonly Pick<EcosystemPet, "id" | "satietyRatio">[],
+): EcosystemState {
+  const byId = new Map(pets.map((p) => [p.id, p.satietyRatio]));
+  let changed = false;
+  const agents = state.agents.map((agent) => {
+    const ratio = byId.get(agent.id);
+    if (ratio === undefined) return agent;
+    const hunger = clamp(Math.round(ratio * 100));
+    if (agent.needs.hunger === hunger) return agent;
+    changed = true;
+    return { ...agent, needs: { ...agent.needs, hunger } };
+  });
+  return changed ? { ...state, agents } : state;
 }
