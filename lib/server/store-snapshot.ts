@@ -24,7 +24,14 @@ import {
   listWeeklyReviews,
 } from "@/features/reflection/server";
 import { getPreferences } from "@/features/settings/server";
-import { countOlderDoneTodosByIdentity, doneHistoryStart, hasOlderDoneTodos, listTodos } from "@/features/todos/server";
+import {
+  countOlderDoneTodosByIdentity,
+  doneHistoryStart,
+  hasOlderDoneTodos,
+  hasTodosAwaitingCompaction,
+  listDoneMonthSummaries,
+  listTodos,
+} from "@/features/todos/server";
 import type { StoreSnapshot } from "@/lib/types";
 
 type DbClient = typeof defaultDb;
@@ -46,7 +53,7 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
   const now = Date.now();
   const petsDateKey = todayKey();
 
-  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedByDay, todos, olderTodoIdentityCounts, olderDoneTodos] = await Promise.all([
+  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedByDay, todos, olderTodoIdentityCounts, olderDoneTodos, doneMonths, cleanupPending] = await Promise.all([
     listHabits(userId, db),
     listJournalEntries(userId, db),
     getIdentity(userId, db),
@@ -63,6 +70,10 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     // Done todos older than that window, only as per-identity counts.
     countOlderDoneTodosByIdentity(userId, petsDateKey, db),
     hasOlderDoneTodos(userId, petsDateKey, db),
+    // Done todos past the 90-day retention window: monthly totals, and whether
+    // some still await the cleanup (the Done list then offers a backup first).
+    listDoneMonthSummaries(userId, db),
+    hasTodosAwaitingCompaction(userId, petsDateKey, db),
   ]);
 
   return {
@@ -80,5 +91,6 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     olderTodoIdentityCounts,
     todoHistoryStart: doneHistoryStart(petsDateKey),
     hasOlderDoneTodos: olderDoneTodos,
+    doneHistory: { months: doneMonths, cleanupPending },
   };
 }

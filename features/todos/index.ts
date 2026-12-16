@@ -8,6 +8,7 @@
  */
 
 export { addDays, isMonday, isValidDayKey, mondayOf, trustedClientDay, trustedClientDays, weekdayOf } from "./model/day-keys";
+export { DONE_RETENTION_DAYS, doneRetentionCutoff } from "./model/done-retention";
 export { isRecurring, nextDueDate, occurrencesBetween } from "./model/recurrence";
 export {
   addScheduledDay,

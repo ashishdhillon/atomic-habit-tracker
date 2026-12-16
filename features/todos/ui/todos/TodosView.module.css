@@ -5,8 +5,16 @@
   margin: 0 auto;
 }
 
+/* Quick-add form plus its cap note, kept clear of the card or tabs below. */
+.compose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
 .capNote {
-  margin: 0 0 var(--space-4);
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--warning);
 }

@@ -3,6 +3,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { rectSortingStrategy, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Plus, Repeat } from "lucide-react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { isOpenStatus } from "@/features/todos";
 import type { Habit, Todo } from "@/lib/types";
@@ -71,6 +72,19 @@ interface TodoDndColumnProps {
 export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onEdit, onPick }: TodoDndColumnProps) {
   // `useDroppable` already reports the drag state, without re-rendering on every pointer move.
   const { setNodeRef, over, active } = useDroppable({ id: columnDropId(column.id), data: { columnId: column.id } });
+  const nodeRef = useRef<HTMLElement | null>(null);
+  const ref = useCallback(
+    (node: HTMLElement | null) => {
+      nodeRef.current = node;
+      setNodeRef(node);
+    },
+    [setNodeRef],
+  );
+  // Today can sit off-screen in the scrolling Week row: bring it into view (no animation).
+  const isToday = Boolean(column.current);
+  useEffect(() => {
+    if (isToday) nodeRef.current?.scrollIntoView({ inline: "start", block: "nearest", behavior: "auto" });
+  }, [isToday]);
   const isTarget = Boolean(active) && over?.data.current?.columnId === column.id;
   const headingId = `todo-column-${column.id}`;
   const targets = allTargets.filter((target) => target.id !== column.id);
@@ -82,7 +96,7 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
 
   return (
     <section
-      ref={setNodeRef}
+      ref={ref}
       className={className}
       aria-labelledby={headingId}
       aria-current={column.current ? "date" : undefined}
@@ -92,6 +106,7 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
           {column.title}
           {column.caption ? <span className={styles.caption}> {column.caption}</span> : null}
         </h2>
+        {column.current ? <span className={styles.todayBadge}>Today</span> : null}
         <span className={styles.count} aria-label={`${column.todos.length + upcoming.length} todos`}>
           {column.todos.length + upcoming.length}
         </span>
