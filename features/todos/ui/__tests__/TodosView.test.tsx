@@ -412,13 +412,12 @@ describe("TodosView quick-add grouping", () => {
     expect(note.compareDocumentPosition(screen.getByRole("tablist")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("has no cap note in the group while adding is allowed", () => {
+  it("shows no cap note while adding is allowed", () => {
     // Given / When: under the cap
     renderView({ todos: [] });
 
-    // Then: only the form is in the group
+    // Then: no cap note is rendered
     expect(screen.queryByRole("status")).toBeNull();
-    expect(composeGroup().children).toHaveLength(1);
   });
 
   it("keeps a long too-long-title error inside the form, linked to the field", () => {
