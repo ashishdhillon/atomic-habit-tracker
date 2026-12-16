@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StoreContextProvider } from "@/components/StoreProvider";
 import { testStoreContext, testTodo } from "@/lib/test/fixtures";
@@ -42,6 +42,10 @@ function moveVia(title: string, target: string) {
 }
 
 describe("TodoWeek", () => {
+  // jsdom has no layout or scrollIntoView; today's column scrolls itself into view.
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -318,5 +322,18 @@ describe("TodoWeek", () => {
     // Then: no "Moved" toast (the store shows its own error)
     await waitFor(() => expect(placeTodo).toHaveBeenCalled());
     expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("scrolls today's column into view, without animation, when today is late in the week", () => {
+    // Given: a spy on scrolling (jsdom has no layout)
+    const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+
+    // When: today is Saturday, which starts off-screen on narrow and desktop widths
+    renderWeek([], {}, "2030-01-12");
+
+    // Then: only Saturday is scrolled to, inside the row, with no smooth motion
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(column("Sat"));
+    expect(scrollIntoView).toHaveBeenCalledWith({ inline: "start", block: "nearest", behavior: "auto" });
   });
 });
