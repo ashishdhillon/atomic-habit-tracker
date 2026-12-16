@@ -446,4 +446,64 @@ describe("PetEcosystem world", () => {
       vi.useRealTimers();
     }
   });
+
+  describe("hunger sync edge cases", () => {
+    const meters = (name: string) =>
+      screen.getAllByRole("meter", { name }).map((m) => Number(m.getAttribute("value") ?? m.getAttribute("aria-valuenow")));
+    const view = (pets: Pet[]) => (
+      <StoreContextProvider value={testStoreContext({ pets })}>
+        <PetEcosystem />
+      </StoreContextProvider>
+    );
+    const withFakeTimers = (body: () => void) => () => {
+      vi.useFakeTimers();
+      try {
+        body();
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
+    it("follows several pets fed quickly in a row, ending on the last values", withFakeTimers(() => {
+      const pip = makePet({ satiety: 0 });
+      const bo = makePet({ id: "pet_2", name: "Bo", seed: 999, satiety: 0 });
+      const { rerender } = render(view([pip, bo]));
+      // When both are fed back to back with no tick in between
+      rerender(view([{ ...pip, satiety: 1 }, bo]));
+      rerender(view([{ ...pip, satiety: 1 }, { ...bo, satiety: 2 }]));
+      rerender(view([{ ...pip, satiety: 3 }, { ...bo, satiety: 2 }]));
+      act(() => vi.advanceTimersByTime(1000));
+      // Then each world meter lands on its pet's latest Fullness
+      expect(meters("hunger")).toEqual([100, 67]);
+      expect(meters("Fullness")).toEqual(meters("hunger"));
+    }));
+
+    it("drops world hunger as Fullness decays while the page sits idle", withFakeTimers(() => {
+      const pip = makePet({ satiety: 3 });
+      const { rerender } = render(view([pip]));
+      act(() => vi.advanceTimersByTime(10_000));
+      expect(meters("hunger")).toEqual([100]);
+      // When real satiety decays (the store re-simulates on its clock)
+      rerender(view([{ ...pip, satiety: 1.5 }]));
+      act(() => vi.advanceTimersByTime(250));
+      expect(meters("hunger")).toEqual([50]);
+      expect(meters("Fullness")).toEqual([50]);
+    }));
+
+    it("removes a pet that dies from the world and keeps the survivor in sync", withFakeTimers(() => {
+      const pip = makePet({ satiety: 1 });
+      const bo = makePet({ id: "pet_2", name: "Bo", seed: 999, satiety: 2 });
+      const gone = { ...pip, satiety: 0, health: 0, isAlive: false, diedAt: NOW_ISO };
+      const { rerender } = render(view([pip, bo]));
+      expect(meters("hunger")).toEqual([33, 67]);
+      // When Pip dies
+      rerender(view([gone, bo]));
+      act(() => vi.advanceTimersByTime(1000));
+      // Then only Bo roams the world, still mirroring its Fullness
+      expect(meters("hunger")).toEqual([67]);
+      // And feeding Bo still updates the world
+      rerender(view([gone, { ...bo, satiety: 3 }]));
+      expect(meters("hunger")).toEqual([100]);
+    }));
+  });
 });

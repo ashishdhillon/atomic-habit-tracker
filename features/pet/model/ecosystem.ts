@@ -81,6 +81,12 @@ const MAX_CRITTERS = 4;
 const SPEECH_SECONDS = 3;
 const MAX_LOG = 6;
 const SOCIAL_REACH = 60;
+/**
+ * Seconds a pet ignores food after a snack. World snacks don't change real
+ * Fullness, so without this a hungry pet would eat and hunt in an endless loop
+ * until it is actually fed.
+ */
+export const SNACK_COOLDOWN_SECONDS = 30;
 
 export interface Agent {
   id: string;
@@ -100,6 +106,8 @@ export interface Agent {
   /** Friendship with other pets, -100..100. */
   affinity: Record<string, number>;
   facing: 1 | -1;
+  /** Seconds left before food (eat/hunt) appeals again; see SNACK_COOLDOWN_SECONDS. */
+  snackCooldown: number;
 }
 
 export interface Tree {
@@ -187,6 +195,7 @@ export function createEcosystem(world: World, pets: readonly EcosystemPet[]): Ec
         ambitionProgress: 0,
         affinity: {},
         facing: 1,
+        snackCooldown: 0,
       };
     }),
     trees,
@@ -216,6 +225,7 @@ function finishAction(agent: Agent, state: EcosystemState, rng: () => number) {
     const tree = state.trees.find((t) => t.id === agent.targetId);
     if (tree && tree.fruit > 0) {
       tree.fruit -= 1;
+      agent.snackCooldown = SNACK_COOLDOWN_SECONDS;
       say(agent, soloLine("eat", rng));
     } else succeeded = false;
   } else if (agent.action === "drink" || agent.action === "bathe" || agent.action === "toilet" || agent.action === "play") {
@@ -300,6 +310,7 @@ export function stepEcosystem(prev: EcosystemState, dt: number, rng: () => numbe
       const rate = agent.action === "sleep" && agent.busy !== null && need === "energy" ? -6 : BASE_DECAY[need];
       agent.needs[need] = clamp(agent.needs[need] - rate * decayMultiplier(agent.personality, need) * dt * 0.5);
     }
+    agent.snackCooldown = Math.max(0, agent.snackCooldown - dt);
     if (agent.speech) {
       agent.speech.ttl -= dt;
       if (agent.speech.ttl <= 0) agent.speech = null;
@@ -330,6 +341,7 @@ export function stepEcosystem(prev: EcosystemState, dt: number, rng: () => numbe
       // Arrived: hunting and chatting resolve right away, the rest take time.
       if (agent.action === "hunt") {
         state.critters = state.critters.filter((c) => c.id !== agent.targetId);
+        agent.snackCooldown = SNACK_COOLDOWN_SECONDS;
         say(agent, soloLine("hunt", rng));
         pushLog(state, `${agent.name} caught a critter`);
       } else if (agent.action === "chat") {
