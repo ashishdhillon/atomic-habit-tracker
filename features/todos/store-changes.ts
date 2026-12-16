@@ -83,6 +83,8 @@ export function useTodoChanges(options: {
   const confirmed = useRef(new Map<string, Todo>());
   const pending = useRef(new Map<string, PendingChange[]>());
   // Per todo id: whether a slow save is shown on screen ("Saving…" / "Still saving…").
+  // Saves past `SAVE_SLOW_MS` right now: the slow toast shows once per slow spell, not per change.
+  const slowCount = useRef(0);
   const [saving, setSaving] = useState<Readonly<Record<string, TodoSaving>>>({});
   const markSaving = useCallback((id: string, value: TodoSaving | null, onlyIfIdle = false) => {
     setSaving((current) => {
@@ -192,10 +194,12 @@ export function useTodoChanges(options: {
       };
 
       const noticeTimer = setTimeout(() => markSaving(id, "saving", true), SAVING_NOTICE_MS);
+      let slow = false;
       const slowTimer = setTimeout(() => {
+        slow = true;
         markSaving(id, "slow");
         clientLogger.warn("Todo save is slow", { event: `${log.event}_slow`, todoId: id });
-        showToast(SAVE_SLOW_TITLE, SAVE_SLOW_MESSAGE);
+        if ((slowCount.current += 1) === 1) showToast(SAVE_SLOW_TITLE, SAVE_SLOW_MESSAGE);
       }, SAVE_SLOW_MS);
       // Counted from when the call is sent, not while it waits its turn.
       const send = () => {
@@ -244,6 +248,7 @@ export function useTodoChanges(options: {
       }).finally(() => {
         clearTimeout(noticeTimer);
         clearTimeout(slowTimer);
+        if (slow) slowCount.current -= 1;
         if (!pending.current.has(id)) markSaving(id, null);
       });
       return result?.ok === true;

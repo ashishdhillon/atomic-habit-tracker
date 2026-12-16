@@ -167,6 +167,37 @@ describe("todos store: slow saves", () => {
     expect(find(result.current.todos, "u")?.title).toBe("Read");
   });
 
+  it("shows one slow toast while several saves are slow, and again for a later slow spell", async () => {
+    const first = deferred<UpdateResult>();
+    const second = deferred<UpdateResult>();
+    const third = deferred<UpdateResult>();
+    vi.mocked(updateTodoAction)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+      .mockReturnValueOnce(third.promise);
+    const { result, showToast } = renderSlice();
+    const slowToasts = () => showToast.mock.calls.filter(([title]) => title === SAVE_SLOW_TITLE).length;
+
+    act(() => {
+      void result.current.updateTodo("t", { title: "Stretch well" });
+      void result.current.updateTodo("u", { title: "Read more" });
+    });
+    act(() => vi.advanceTimersByTime(SAVE_SLOW_MS));
+    expect(slowToasts()).toBe(1);
+    expect(result.current.todoSaving).toEqual({ t: "slow", u: "slow" });
+
+    await act(async () => {
+      first.resolve({ ok: true, todo: { ...original, title: "Stretch well" } });
+      second.resolve({ ok: true, todo: { ...other, title: "Read more" } });
+    });
+    act(() => {
+      void result.current.updateTodo("t", { favorite: true });
+    });
+    act(() => vi.advanceTimersByTime(SAVE_SLOW_MS));
+    expect(slowToasts()).toBe(2);
+    await act(async () => third.resolve({ ok: true, todo: { ...original, title: "Stretch well", favorite: true } }));
+  });
+
   it("does not block or mark other todos while one is slow", async () => {
     vi.mocked(updateTodoAction).mockImplementation((id) =>
       id === "t" ? new Promise<UpdateResult>(() => {}) : Promise.resolve({ ok: true, todo: { ...other, favorite: true } }),
