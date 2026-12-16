@@ -178,7 +178,7 @@ export function useHabitsSlice(
   }, []);
 
   const saveFormationVerdict = useCallback((verdict: FormationVerdict) => {
-    let previous: FormationVerdict[] = [];
+    let previous: FormationVerdict | undefined;
     clientLogger.info("Saving formation verdict", {
       event: "store.formation.save",
       habitId: verdict.habitId,
@@ -188,10 +188,16 @@ export function useHabitsSlice(
     void optimistic({
       apply: () => {
         setFormationVerdicts((current) => {
-          previous = current;
+          previous = current.find((item) => item.habitId === verdict.habitId);
           return [...current.filter((item) => item.habitId !== verdict.habitId), verdict];
         });
-        return () => setFormationVerdicts(previous);
+        // Restore only this habit's entry so verdicts saved for other habits
+        // while this request was in flight survive the rollback.
+        return () =>
+          setFormationVerdicts((current) => [
+            ...current.filter((item) => item.habitId !== verdict.habitId),
+            ...(previous ? [previous] : []),
+          ]);
       },
       action: () => saveFormationVerdictAction(verdict),
       // Re-reviewing an inducted habit as "keep practicing" reactivates it, which

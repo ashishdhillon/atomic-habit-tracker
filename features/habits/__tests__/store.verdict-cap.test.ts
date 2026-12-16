@@ -70,6 +70,38 @@ describe("store formation verdict cap refusal", () => {
     expect(result.current.formationVerdicts).toEqual([inducted]);
   });
 
+  it("rolls back only the refused habit's verdict, keeping one saved meanwhile for another habit", async () => {
+    // Given: habit 1's save is refused only after habit 2's verdict has been saved
+    let refuse!: () => void;
+    const other: FormationVerdict = { ...inducted, habitId: "2", formed: false };
+    vi.mocked(saveFormationVerdictAction)
+      .mockReturnValueOnce(new Promise((resolve) => { refuse = () => resolve({ ok: false, reason: "cap" }); }))
+      .mockResolvedValueOnce(other);
+    const { result } = renderStore();
+
+    act(() => result.current.saveFormationVerdict({ ...inducted, formed: false }));
+    act(() => result.current.saveFormationVerdict(other));
+    await waitFor(() => expect(result.current.formationVerdicts).toContainEqual(other));
+
+    // When: habit 1's save is refused
+    await act(async () => { refuse(); await Promise.resolve(); });
+
+    // Then: habit 1 is back to its inducted verdict and habit 2's verdict survives
+    await waitFor(() => expect(result.current.toast?.msg).toBe("Couldn't move habit back to practice"));
+    expect(result.current.formationVerdicts).toHaveLength(2);
+    expect(result.current.formationVerdicts).toEqual(expect.arrayContaining([inducted, other]));
+  });
+
+  it("removes the optimistic verdict on rollback when the habit had none before", async () => {
+    vi.mocked(saveFormationVerdictAction).mockResolvedValue({ ok: false, reason: "busy" });
+    const { result } = renderStore();
+
+    act(() => result.current.saveFormationVerdict({ ...inducted, habitId: "3" }));
+
+    await waitFor(() => expect(result.current.toast?.msg).toBe("Couldn't save verdict"));
+    expect(result.current.formationVerdicts).toEqual([inducted]);
+  });
+
   it("keeps the new verdict when the server accepts it", async () => {
     const saved = { ...inducted, formed: false };
     vi.mocked(saveFormationVerdictAction).mockResolvedValue(saved);
