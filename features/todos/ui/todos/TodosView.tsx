@@ -80,7 +80,7 @@ export function TodosView() {
         title="Todos"
         subtitle="Small tasks that move your habits and identity forward."
       />
-      <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title) => createTodo({ title })} />
+      <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title, requestId) => createTodo({ title, requestId })} />
       {!canAdd ? (
         <p className={styles.capNote} role="status">
           You have {MAX_OPEN_TODOS} open todos. Finish or delete one to add more.

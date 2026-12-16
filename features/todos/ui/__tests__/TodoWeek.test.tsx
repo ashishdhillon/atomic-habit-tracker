@@ -233,7 +233,7 @@ describe("TodoWeek", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     // Then: the todo is created due on Friday
-    await vi.waitFor(() => expect(createTodo).toHaveBeenCalledWith({ title: "Buy milk", dueDate: "2030-01-11" }));
+    await vi.waitFor(() => expect(createTodo).toHaveBeenCalledWith({ title: "Buy milk", dueDate: "2030-01-11", requestId: expect.any(String) }));
   });
 
   it("highlights today's column", () => {

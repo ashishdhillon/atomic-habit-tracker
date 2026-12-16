@@ -12,8 +12,12 @@ interface QuickAddProps {
   /** Accessible name of the title box, e.g. "New todo title". */
   label: string;
   placeholder?: string;
-  /** Save a todo with this title. Resolves true when it was saved. */
-  onAdd: (title: string) => Promise<boolean>;
+  /**
+   * Save a todo with this title. Resolves true when it was saved. A retry of
+   * the same attempt passes the same `requestId`, so a save that landed
+   * despite reporting failure is not duplicated.
+   */
+  onAdd: (title: string, requestId: string) => Promise<boolean>;
   /** Blocks adding (e.g. the open-todo cap is reached). */
   disabled?: boolean;
   autoFocus?: boolean;
@@ -27,10 +31,14 @@ interface QuickAddProps {
  * save fails, the title is put back in the box when it is empty; otherwise
  * (the user is already typing the next one) it is listed under the box with a
  * Retry button, so no failed title is lost or overwrites what is being typed.
+ * Every retry (Retry button, or resending an unchanged title put back in the
+ * box) reuses the first attempt's request id.
  */
 export function QuickAdd({ label, placeholder = "Add a todo...", onAdd, disabled = false, autoFocus }: QuickAddProps) {
   const [title, setTitle] = useState("");
-  const [failed, setFailed] = useState<Array<{ id: number; title: string }>>([]);
+  const [failed, setFailed] = useState<Array<{ id: number; title: string; requestId: string }>>([]);
+  // The failed attempt put back in the box, reused if it is sent unchanged.
+  const restored = useRef<{ title: string; requestId: string } | null>(null);
   // What is in the box right now, readable after an await (state would be stale there).
   const typed = useRef("");
   const nextId = useRef(0);
@@ -42,21 +50,25 @@ export function QuickAdd({ label, placeholder = "Add a todo...", onAdd, disabled
     setTitle(value);
   };
 
-  const keepFailed = (failedTitle: string) => {
-    if (!typed.current.trim()) type(failedTitle);
-    else setFailed((list) => [...list, { id: (nextId.current += 1), title: failedTitle }]);
+  const keepFailed = (failedTitle: string, requestId: string) => {
+    if (!typed.current.trim()) {
+      restored.current = { title: failedTitle, requestId };
+      type(failedTitle);
+    } else setFailed((list) => [...list, { id: (nextId.current += 1), title: failedTitle, requestId }]);
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!trimmed || tooLong || disabled) return;
+    const requestId = restored.current?.title === trimmed ? restored.current.requestId : crypto.randomUUID();
+    restored.current = null;
     type("");
-    if (!(await onAdd(trimmed))) keepFailed(trimmed);
+    if (!(await onAdd(trimmed, requestId))) keepFailed(trimmed, requestId);
   };
 
-  const retry = async (item: { id: number; title: string }) => {
+  const retry = async (item: { id: number; title: string; requestId: string }) => {
     setFailed((list) => list.filter((entry) => entry.id !== item.id));
-    if (!(await onAdd(item.title))) keepFailed(item.title);
+    if (!(await onAdd(item.title, item.requestId))) keepFailed(item.title, item.requestId);
   };
 
   return (

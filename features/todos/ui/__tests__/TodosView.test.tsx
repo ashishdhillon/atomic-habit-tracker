@@ -79,7 +79,7 @@ describe("TodosView list", () => {
 
     // Then: only the trimmed title is sent, no editor opens, and the box is emptied
     await vi.waitFor(() => expect(box.value).toBe(""));
-    expect(createTodo).toHaveBeenCalledWith({ title: "Book dentist" });
+    expect(createTodo).toHaveBeenCalledWith({ title: "Book dentist", requestId: expect.any(String) });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -138,8 +138,29 @@ describe("TodosView list", () => {
 
     // When: Retry is pressed / Then: it is sent again and leaves the list
     await act(async () => fireEvent.click(within(failed).getByRole("button", { name: /Retry/ })));
-    expect(createTodo).toHaveBeenLastCalledWith({ title: "First" });
+    const [[first], [retried]] = createTodo.mock.calls as [{ title: string; requestId: string }][];
+    expect(retried).toEqual({ title: "First", requestId: first.requestId });
     expect(screen.queryByRole("list", { name: "Todos not saved" })).toBeNull();
+  });
+
+  it("resends a title put back in the box under the same request id, and a new title under a new one", async () => {
+    // Given: the first save reports failure (though it may have landed)
+    const createTodo = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "Book dentist" } });
+    fireEvent.submit(box.closest("form")!);
+    await vi.waitFor(() => expect(box.value).toBe("Book dentist"));
+
+    // When: the unchanged title is sent again, then a different one
+    await act(async () => fireEvent.submit(box.closest("form")!));
+    fireEvent.change(box, { target: { value: "Call mum" } });
+    await act(async () => fireEvent.submit(box.closest("form")!));
+
+    // Then: the resend reuses the id (the server returns the first todo); the new title does not
+    const ids = (createTodo.mock.calls as [{ requestId: string }][]).map(([draft]) => draft.requestId);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
   });
 
   it("groups todos into favourites, overdue, today, upcoming, no date and a collapsed done section", () => {
