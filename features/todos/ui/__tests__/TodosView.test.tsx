@@ -382,7 +382,7 @@ describe("TodosView tabs", () => {
 
       // When: the clock passes midnight
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(31_000);
+        await vi.advanceTimersByTimeAsync(32_000);
       });
 
       // Then: Thursday is today

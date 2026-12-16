@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { useStoreContext } from "@/components/StoreProvider";
 import { Card, EmptyState, PageHeader, Skeleton, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
 import { canAddOpen, MAX_OPEN_TODOS } from "@/features/todos";
-import { todayKey } from "@/lib/helpers";
 import { clientLogger } from "@/lib/logger-client";
 import type { Todo } from "@/lib/types";
 
@@ -15,6 +14,7 @@ import { TodoEditor } from "../editor/TodoEditor";
 import { QuickAdd } from "./QuickAdd";
 import { TodoList } from "./TodoList";
 import styles from "./TodosView.module.css";
+import { useToday } from "./useToday";
 
 /** Shown while the Board/Week code downloads. */
 function ViewLoading() {
@@ -48,20 +48,12 @@ const TodoWeek = dynamic(() => import("../week/TodoWeek").then((mod) => mod.Todo
 export function TodosView() {
   const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, createTodo } = useStoreContext();
   const [editing, setEditing] = useState<Todo | null>(null);
-  const [today, setToday] = useState(() => todayKey());
+  const today = useToday();
   const canAdd = canAddOpen(todos);
 
   useEffect(() => {
     clientLogger.info("Page viewed", { page: "todos" });
   }, []);
-
-  // Roll "today" over at local midnight so the Week highlight and due labels move on.
-  useEffect(() => {
-    const now = new Date();
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    const timer = setTimeout(() => setToday(todayKey()), midnight.getTime() - now.getTime());
-    return () => clearTimeout(timer);
-  }, [today]);
 
 
   return (
