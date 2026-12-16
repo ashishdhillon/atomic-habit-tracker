@@ -2,6 +2,7 @@
 
 import { Repeat } from "lucide-react";
 
+import { useStoreContext } from "@/components/StoreProvider";
 import { identityClaim } from "@/features/habits";
 import { isOverdue } from "@/features/todos";
 import { Badge } from "@/components/ui";
@@ -20,17 +21,24 @@ interface TodoMetaProps {
 /**
  * TodoMeta — the small facts under a todo's title: when it is due (with an
  * "Overdue" badge when late), the time estimate, how it repeats, and the
- * habits and identities it supports.
+ * habits and identities it supports. While a change to the todo is slow to
+ * save it also says "Saving…" (or "Still saving…" once it is very slow).
  */
 export function TodoMeta({ todo, today, habits }: TodoMetaProps) {
+  const saving = useStoreContext().todoSaving[todo.id];
   const linked = habits.filter((habit) => todo.habitIds.includes(habit.id));
   const overdue = isOverdue(todo, today);
   const hasAny =
-    todo.dueDate || todo.estimateMinutes || todo.recurrence || linked.length > 0 || todo.identities.length > 0;
+    saving || todo.dueDate || todo.estimateMinutes || todo.recurrence || linked.length > 0 || todo.identities.length > 0;
   if (!hasAny) return null;
 
   return (
     <div className={styles.meta}>
+      {saving ? (
+        <span className={styles.saving} role="status">
+          {saving === "slow" ? "Still saving…" : "Saving…"}
+        </span>
+      ) : null}
       {todo.dueDate ? (
         <span className={styles.fact}>
           <span className={styles.visuallyHidden}>Due </span>

@@ -66,6 +66,8 @@ export function TodoEditor({ todo, onClose, initialForm, onSaveFailed }: TodoEdi
   const [form, setForm] = useState<TodoFormState>(() => initialForm ?? (todo ? todoToForm(todo) : emptyTodoForm()));
   const [titleTouched, setTitleTouched] = useState(Boolean(todo));
   const [saving, setSaving] = useState(false);
+  // One id for every Save of a new todo in this dialog, so a retry never adds it twice.
+  const [requestId] = useState(() => crypto.randomUUID());
   const dialogRef = useFocusTrap<HTMLDivElement>(onClose);
   const titleId = useId();
   const today = todayKey();
@@ -81,7 +83,7 @@ export function TodoEditor({ todo, onClose, initialForm, onSaveFailed }: TodoEdi
     setTitleTouched(true);
     if (invalid || blockedBy || saving) return;
     const draft = formToDraft(form, today, todo ?? undefined);
-    const save = todo ? updateTodo(todo.id, draft) : createTodo(draft);
+    const save = todo ? updateTodo(todo.id, draft) : createTodo({ ...draft, requestId });
     if (onSaveFailed) {
       // The change is already on screen; a slow server must not hold the dialog open.
       onClose();

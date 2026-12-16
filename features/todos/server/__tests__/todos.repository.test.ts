@@ -66,6 +66,53 @@ describe("todos repository", () => {
       expect(db.$transaction).toHaveBeenCalledTimes(1);
     });
 
+    describe("with a client request id", () => {
+      const requestId = "7f1c2d9e-4b3a-4c5d-8e6f-0a1b2c3d4e5f";
+
+      it("saves the todo under that id", async () => {
+        const db = createFakeDb();
+        const result = await createTodo(USER, { title: "Stretch", requestId }, db as never);
+        expect(result).toMatchObject({ ok: true, todo: { id: requestId, title: "Stretch" } });
+      });
+
+      it("returns the first todo on a retry instead of adding a duplicate", async () => {
+        // Given: the first attempt saved, but the browser never got the answer
+        const db = createFakeDb();
+        const first = await createTodo(USER, { title: "Stretch", requestId }, db as never);
+
+        // When: the same create is sent again
+        const retry = await createTodo(USER, { title: "Stretch", requestId }, db as never);
+
+        // Then: one todo, and the retry gets it back
+        expect(retry).toEqual(first);
+        expect(db.todos).toHaveLength(1);
+      });
+
+      it("returns the saved todo on a retry even when the cap is now full", async () => {
+        // Given: the first attempt was the 50th open todo
+        const db = createFakeDb({ todos: openRows(49) });
+        await createTodo(USER, { title: "Stretch", requestId }, db as never);
+
+        // When / Then: its retry is not refused by the todo it created
+        expect(await createTodo(USER, { title: "Stretch", requestId }, db as never)).toMatchObject({ ok: true });
+        expect(db.todos).toHaveLength(50);
+      });
+
+      it("refuses an id that belongs to another user's todo and saves nothing", async () => {
+        const db = createFakeDb({ todos: [todoRow({ id: requestId, userId: OTHER_USER, title: "Theirs" })] });
+        const result = await createTodo(USER, { title: "Stretch", requestId }, db as never);
+        expect(result).toEqual({ ok: false, reason: "not_found" });
+        expect(db.todos).toHaveLength(1);
+        expect(rowById(db, requestId)?.title).toBe("Theirs");
+      });
+
+      it("rejects a malformed request id before touching the database", async () => {
+        const db = createFakeDb();
+        await expect(createTodo(USER, { title: "Stretch", requestId: "bad id!" }, db as never)).rejects.toThrow();
+        expect(db.$transaction).not.toHaveBeenCalled();
+      });
+    });
+
     it("allows the 50th open todo (49 already open)", async () => {
       // Given: 49 open todos
       const db = createFakeDb({ todos: openRows(49) });

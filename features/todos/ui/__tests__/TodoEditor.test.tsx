@@ -221,6 +221,7 @@ describe("TodoEditor", () => {
         recurrence: { kind: "monthly", day: 31 },
         habitIds: ["habit_run"],
         identities: ["runner"],
+        requestId: expect.any(String),
       });
       expect(onClose).toHaveBeenCalled();
     });

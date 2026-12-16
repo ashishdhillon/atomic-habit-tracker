@@ -162,7 +162,7 @@ export function formToDraft(
   form: TodoFormState,
   today: string = todayKey(),
   current?: Todo,
-): Required<Omit<TodoDraft, "status">> {
+): Required<Omit<TodoDraft, "status" | "requestId">> {
   const schedule =
     form.recurrenceKind === "dates"
       ? pickedSchedule(form, today, current)

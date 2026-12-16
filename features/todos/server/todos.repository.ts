@@ -66,6 +66,16 @@ export async function createTodo(userId: string, input: TodoCreateInput, db: DbC
   // Count and insert in one transaction so two quick creates can't both slip under the cap.
   return db.$transaction(async (tx): Promise<CreateTodoResult> => {
     await lockUserTodos(tx, userId);
+    // A retry of a create that already saved: hand back that todo, never a second one.
+    // Checked before the caps, so the retry isn't refused by the todo it created.
+    if (data.requestId) {
+      const prior = await tx.todo.findFirst({ where: { id: data.requestId }, include: todoInclude });
+      if (prior && prior.userId === userId) {
+        log.info("Todo create repeated: returning the saved todo", { event: "repo.todo.create.repeat", userId: redactUserId(userId) });
+        return { ok: true, todo: toTodo(prior) };
+      }
+      if (prior) return { ok: false, reason: "not_found" };
+    }
     const counts = await loadOpenCounts(tx, userId);
     const reason = capReason(counts, { open: true, recurring });
     if (reason) {
@@ -78,6 +88,7 @@ export async function createTodo(userId: string, input: TodoCreateInput, db: DbC
 
     const record = await tx.todo.create({
       data: {
+        ...(data.requestId ? { id: data.requestId } : {}),
         userId,
         title: data.title,
         notes: data.notes,
