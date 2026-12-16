@@ -20,7 +20,9 @@ import type { FormationVerdict, Habit } from "@/lib/types";
  *
  * Inducting a habit (it becomes "formed") frees a slot: the habit stays fully
  * trackable but no longer competes for one of the three active slots. Archiving
- * a habit likewise frees a slot.
+ * a habit likewise frees a slot (the app's "delete" is an archive; nothing is
+ * permanently deleted). Re-reviewing an inducted habit as "keep practicing"
+ * reactivates it, so the server refuses that at the cap too.
  *
  * This module is the single shared definition of the cap so the server (which
  * counts in SQL) and the client (which counts in memory) can never drift.

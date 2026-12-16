@@ -51,18 +51,21 @@ function fakeDb() {
         verdicts.push(create); return create;
       },
     },
-    held: [] as (() => void)[],
-    $executeRaw: async (_strings: TemplateStringsArray, ...values: unknown[]) => {
-      const key = String(values.join("|"));
-      while (locks.has(key)) await locks.get(key);
-      let release!: () => void;
-      locks.set(key, new Promise<void>((resolve) => { release = () => { locks.delete(key); resolve(); }; }));
-      client.held.push(release);
-      return 1;
-    },
     $transaction: async <T,>(fn: (tx: unknown) => Promise<T>) => {
-      const before = client.held.length;
-      try { return await fn(client); } finally { client.held.splice(before).forEach((release) => release()); }
+      const held: (() => void)[] = [];
+      const tx = {
+        ...client,
+        // pg_advisory_xact_lock: wait for the key, hold it until the transaction ends.
+        $executeRaw: async (_strings: TemplateStringsArray, ...values: unknown[]) => {
+          const key = values.join("|");
+          while (locks.has(key)) await locks.get(key);
+          let release!: () => void;
+          locks.set(key, new Promise<void>((resolve) => { release = () => { locks.delete(key); resolve(); }; }));
+          held.push(release);
+          return 1;
+        },
+      };
+      try { return await fn(tx); } finally { held.forEach((release) => release()); }
     },
   };
 

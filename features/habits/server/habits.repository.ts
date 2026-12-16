@@ -18,6 +18,8 @@ import { habitInclude, toHabit } from "./habit-mapper";
 import { validateStackLink } from "./stack-link.validator";
 
 type DbClient = typeof defaultDb;
+/** A Prisma client or the transaction client handed to `$transaction(fn)`. */
+type Tx = Parameters<Parameters<DbClient["$transaction"]>[0]>[0];
 
 const log = logger.child({ module: "repo.habits" });
 
@@ -56,7 +58,7 @@ export async function getHabit(userId: string, habitId: string, db: DbClient = d
  * This is the authoritative, server-side mirror of the pure `activeHabitCount`
  * helper the client uses, so the two can never disagree about who is at the cap.
  */
-export async function countActiveHabits(userId: string, db: DbClient = defaultDb): Promise<number> {
+export async function countActiveHabits(userId: string, db: DbClient | Tx = defaultDb): Promise<number> {
   validateDatabaseUrl();
   return db.habit.count({
     where: {
@@ -65,6 +67,17 @@ export async function countActiveHabits(userId: string, db: DbClient = defaultDb
       verdicts: { none: { decision: "formed" } },
     },
   });
+}
+
+/**
+ * Take a per-user lock for the rest of the transaction before counting active
+ * habits. Without it two creates (or a create and a reactivation) arriving at
+ * the same moment could both see 2 active habits and both proceed, ending at 4.
+ * Postgres releases the lock when the transaction ends; other users are never
+ * blocked. The `habits:` prefix keeps it separate from the todo-cap lock.
+ */
+export async function lockUserHabits(tx: Tx, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`habits:${userId}`}))`;
 }
 
 /**
@@ -96,45 +109,50 @@ export async function createHabit(
 
   // Enforce the active-habit cap BEFORE writing anything, so a refused create
   // performs no database mutation. Inducted and archived habits are excluded by
-  // `countActiveHabits`, so they never block a new create.
-  const activeCount = await countActiveHabits(userId, db);
-  if (activeCount >= MAX_ACTIVE_HABITS) {
-    log.info("Habit create refused: active cap reached", {
-      event: "repo.habit.create.capped",
-      userId: redactUserId(userId),
-      activeCount,
-      cap: MAX_ACTIVE_HABITS,
+  // `countActiveHabits`, so they never block a new create. The count and the
+  // insert share one transaction behind a per-user lock so simultaneous creates
+  // cannot all slip under the cap.
+  return db.$transaction(async (tx): Promise<CreateHabitResult> => {
+    await lockUserHabits(tx, userId);
+    const activeCount = await countActiveHabits(userId, tx);
+    if (activeCount >= MAX_ACTIVE_HABITS) {
+      log.info("Habit create refused: active cap reached", {
+        event: "repo.habit.create.capped",
+        userId: redactUserId(userId),
+        activeCount,
+        cap: MAX_ACTIVE_HABITS,
+      });
+      return { ok: false, reason: "cap" };
+    }
+
+    const record = await tx.habit.create({
+      data: {
+        userId,
+        name: data.name,
+        emoji: data.emoji,
+        cue: data.cue,
+        craving: data.craving,
+        response: data.response,
+        reward: data.reward,
+        loopCue: data.loopCue,
+        loopCraving: data.loopCraving,
+        loopResponse: data.loopResponse,
+        loopReward: data.loopReward,
+        twoMin: data.twoMin,
+        identity: data.identity,
+        environment: data.environment,
+        schedule: data.schedule,
+        time: data.time,
+        stackNextId: data.stackNextId ?? null,
+        contract: data.contract || data.contractPartners.length
+          ? { create: { userId, terms: data.contract, partners: data.contractPartners } }
+          : undefined,
+      },
+      include: habitInclude,
     });
-    return { ok: false, reason: "cap" };
-  }
 
-  const record = await db.habit.create({
-    data: {
-      userId,
-      name: data.name,
-      emoji: data.emoji,
-      cue: data.cue,
-      craving: data.craving,
-      response: data.response,
-      reward: data.reward,
-      loopCue: data.loopCue,
-      loopCraving: data.loopCraving,
-      loopResponse: data.loopResponse,
-      loopReward: data.loopReward,
-      twoMin: data.twoMin,
-      identity: data.identity,
-      environment: data.environment,
-      schedule: data.schedule,
-      time: data.time,
-      stackNextId: data.stackNextId ?? null,
-      contract: data.contract || data.contractPartners.length
-        ? { create: { userId, terms: data.contract, partners: data.contractPartners } }
-        : undefined,
-    },
-    include: habitInclude,
+    return { ok: true, habit: toHabit(record) };
   });
-
-  return { ok: true, habit: toHabit(record) };
 }
 
 export async function updateHabit(userId: string, habitId: string, input: HabitUpdateInput, db: DbClient = defaultDb) {

@@ -12,6 +12,8 @@ import { logger, redactUserId } from "@/lib/logger";
 import type { FormationVerdict } from "@/lib/types";
 
 import { formationVerdictSchema } from "../contracts";
+import { MAX_ACTIVE_HABITS } from "../model/habit-cap";
+import { countActiveHabits, lockUserHabits } from "./habits.repository";
 
 type DbClient = typeof defaultDb;
 
@@ -46,7 +48,19 @@ export async function listFormationVerdicts(userId: string, db: DbClient = defau
   return records.map(toFormationVerdict);
 }
 
-export async function saveFormationVerdict(userId: string, input: FormationVerdict, db: DbClient = defaultDb) {
+/**
+ * Saving a verdict either keeps the habit's slot state, frees a slot (formed),
+ * or — when an inducted habit is re-reviewed as "keep practicing" — reactivates
+ * it. Reactivation must respect the active-habit cap like a create does, so it
+ * is refused with `{ ok: false, reason: "cap" }` when no slot is free.
+ */
+export type SaveFormationVerdictResult = FormationVerdict | null | { ok: false; reason: "cap" };
+
+export async function saveFormationVerdict(
+  userId: string,
+  input: FormationVerdict,
+  db: DbClient = defaultDb,
+): Promise<SaveFormationVerdictResult> {
   log.debug("Saving formation verdict", {
     event: "repo.formationVerdict.save",
     userId: redactUserId(userId),
@@ -54,29 +68,40 @@ export async function saveFormationVerdict(userId: string, input: FormationVerdi
   });
   validateDatabaseUrl();
   const data = formationVerdictSchema.parse(input);
-  const habit = await db.habit.findFirst({ where: { id: data.habitId, userId } });
+  const decision = data.formed ? "formed" : "keep_practicing";
+  const reviewedAt = data.reviewedAt ? new Date(data.reviewedAt) : new Date();
 
-  if (!habit) {
-    return null;
-  }
+  return db.$transaction(async (tx): Promise<SaveFormationVerdictResult> => {
+    await lockUserHabits(tx, userId);
+    const habit = await tx.habit.findFirst({ where: { id: data.habitId, userId } });
 
-  const record = await db.formationVerdict.upsert({
-    where: { habitId: data.habitId },
-    create: {
-      userId,
-      habitId: data.habitId,
-      score: data.score,
-      reflection: data.reflection,
-      decision: data.formed ? "formed" : "keep_practicing",
-      reviewedAt: data.reviewedAt ? new Date(data.reviewedAt) : new Date(),
-    },
-    update: {
-      score: data.score,
-      reflection: data.reflection,
-      decision: data.formed ? "formed" : "keep_practicing",
-      reviewedAt: data.reviewedAt ? new Date(data.reviewedAt) : new Date(),
-    },
+    if (!habit) {
+      return null;
+    }
+
+    if (!data.formed && habit.archivedAt === null) {
+      const existing = await tx.formationVerdict.findUnique({ where: { habitId: data.habitId } });
+      if (existing?.decision === "formed") {
+        const activeCount = await countActiveHabits(userId, tx);
+        if (activeCount >= MAX_ACTIVE_HABITS) {
+          log.info("Formation verdict refused: reactivation would exceed active cap", {
+            event: "repo.formationVerdict.capped",
+            userId: redactUserId(userId),
+            habitId: data.habitId,
+            activeCount,
+            cap: MAX_ACTIVE_HABITS,
+          });
+          return { ok: false, reason: "cap" };
+        }
+      }
+    }
+
+    const record = await tx.formationVerdict.upsert({
+      where: { habitId: data.habitId },
+      create: { userId, habitId: data.habitId, score: data.score, reflection: data.reflection, decision, reviewedAt },
+      update: { score: data.score, reflection: data.reflection, decision, reviewedAt },
+    });
+
+    return toFormationVerdict(record);
   });
-
-  return toFormationVerdict(record);
 }

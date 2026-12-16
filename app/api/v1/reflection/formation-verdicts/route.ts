@@ -27,6 +27,11 @@ export async function POST(request: Request) {
       return jsonError("not_found", "Habit was not found.", 404);
     }
 
+    if ("ok" in verdict) {
+      log.info("POST /api/v1/reflection/formation-verdicts refused — active cap reached", { event: "api.reflection.formationVerdict.capped", userId });
+      return jsonError("habit_cap_reached", "You can have at most 3 active habits at a time.", 409);
+    }
+
     return jsonOk({ verdict }, { status: 201 });
   }, handleApiError);
 }
