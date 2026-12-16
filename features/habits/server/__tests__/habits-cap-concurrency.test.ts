@@ -179,4 +179,112 @@ describe("active-habit cap under concurrency and slot release", () => {
     await expect(createHabit("user_1", input, db as never)).resolves.toEqual({ ok: false, reason: "cap" });
     expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS + 1);
   });
+
+  describe("archive and restore at the cap", () => {
+    const verdict = (habitId: string, formed: boolean) => ({ habitId, score: 4, reflection: "", formed, reviewedAt: new Date().toISOString() });
+
+    it("refuses restoring an inducted habit after an archive's freed slot was refilled", async () => {
+      const { db, habits, verdicts } = fakeDb();
+      const inducted = await createHabit("user_1", input, db as never);
+      if (!inducted.ok) throw new Error("setup failed");
+      await saveFormationVerdict("user_1", verdict(inducted.habit.id, true), db as never);
+      const ids: string[] = [];
+      for (let i = 0; i < MAX_ACTIVE_HABITS; i++) {
+        const r = await createHabit("user_1", input, db as never);
+        if (r.ok) ids.push(r.habit.id);
+      }
+
+      // Archive frees one slot, a new create takes it back.
+      await archiveHabit("user_1", ids[0], db as never);
+      await expect(createHabit("user_1", input, db as never)).resolves.toMatchObject({ ok: true });
+
+      await expect(saveFormationVerdict("user_1", verdict(inducted.habit.id, false), db as never)).resolves.toEqual({ ok: false, reason: "cap" });
+      expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS);
+    });
+
+    it("allows restoring an inducted habit once an archive frees a slot", async () => {
+      const { db, habits, verdicts } = fakeDb();
+      const inducted = await createHabit("user_1", input, db as never);
+      if (!inducted.ok) throw new Error("setup failed");
+      await saveFormationVerdict("user_1", verdict(inducted.habit.id, true), db as never);
+      const ids: string[] = [];
+      for (let i = 0; i < MAX_ACTIVE_HABITS; i++) {
+        const r = await createHabit("user_1", input, db as never);
+        if (r.ok) ids.push(r.habit.id);
+      }
+
+      await archiveHabit("user_1", ids[0], db as never);
+      await expect(saveFormationVerdict("user_1", verdict(inducted.habit.id, false), db as never)).resolves.toMatchObject({ formed: false });
+      expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS);
+    });
+
+    it("lets an archived inducted habit be re-reviewed at the cap, since it stays inactive", async () => {
+      const { db, habits, verdicts } = fakeDb();
+      const inducted = await createHabit("user_1", input, db as never);
+      if (!inducted.ok) throw new Error("setup failed");
+      await saveFormationVerdict("user_1", verdict(inducted.habit.id, true), db as never);
+      await archiveHabit("user_1", inducted.habit.id, db as never);
+      for (let i = 0; i < MAX_ACTIVE_HABITS; i++) await createHabit("user_1", input, db as never);
+
+      await expect(saveFormationVerdict("user_1", verdict(inducted.habit.id, false), db as never)).resolves.toMatchObject({ formed: false });
+      expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS);
+    });
+  });
+
+  describe("induction racing a create", () => {
+    const verdict = (habitId: string, formed: boolean) => ({ habitId, score: 4, reflection: "", formed, reviewedAt: new Date().toISOString() });
+
+    it("at the cap: inducting first lets the concurrent create through, and the cap still holds", async () => {
+      const { db, habits, verdicts } = fakeDb();
+      const ids: string[] = [];
+      for (let i = 0; i < MAX_ACTIVE_HABITS; i++) {
+        const r = await createHabit("user_1", input, db as never);
+        if (r.ok) ids.push(r.habit.id);
+      }
+
+      const [, created] = await Promise.all([
+        saveFormationVerdict("user_1", verdict(ids[0], true), db as never),
+        createHabit("user_1", input, db as never),
+      ]);
+
+      // The verdict took the lock first, so the create saw the freed slot.
+      expect(created).toMatchObject({ ok: true });
+      expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS);
+    });
+
+    it("at the cap: a create that wins the lock is refused, and the induction still frees a slot afterwards", async () => {
+      const { db, habits, verdicts } = fakeDb();
+      const ids: string[] = [];
+      for (let i = 0; i < MAX_ACTIVE_HABITS; i++) {
+        const r = await createHabit("user_1", input, db as never);
+        if (r.ok) ids.push(r.habit.id);
+      }
+
+      const [created] = await Promise.all([
+        createHabit("user_1", input, db as never),
+        saveFormationVerdict("user_1", verdict(ids[0], true), db as never),
+      ]);
+
+      expect(created).toEqual({ ok: false, reason: "cap" });
+      expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS - 1);
+      await expect(createHabit("user_1", input, db as never)).resolves.toMatchObject({ ok: true });
+    });
+
+    it("one free slot: a restore and a create racing for it cannot both win", async () => {
+      const { db, habits, verdicts } = fakeDb();
+      const inducted = await createHabit("user_1", input, db as never);
+      if (!inducted.ok) throw new Error("setup failed");
+      await saveFormationVerdict("user_1", verdict(inducted.habit.id, true), db as never);
+      for (let i = 0; i < MAX_ACTIVE_HABITS - 1; i++) await createHabit("user_1", input, db as never);
+
+      const [restored, created] = await Promise.all([
+        saveFormationVerdict("user_1", verdict(inducted.habit.id, false), db as never),
+        createHabit("user_1", input, db as never),
+      ]);
+
+      expect(restored).toMatchObject({ formed: false });
+      expect(created).toEqual({ ok: false, reason: "cap" });
+      expect(activeOf(habits, verdicts, "user_1")).toBe(MAX_ACTIVE_HABITS);
+    });
+  });
 });

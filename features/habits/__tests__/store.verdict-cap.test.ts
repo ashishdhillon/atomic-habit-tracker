@@ -55,7 +55,7 @@ describe("store formation verdict cap refusal", () => {
 
     // Then: the habit stays inducted and a toast explains how to free a slot
     await waitFor(() => expect(result.current.toast?.msg).toBe("Couldn't move habit back to practice"));
-    expect(result.current.toast?.sub).toContain("Archive or induct one");
+    expect(result.current.toast?.sub).toBe("You already have 3 active habits. Archive or induct one to free a slot.");
     expect(result.current.formationVerdicts).toEqual([inducted]);
   });
 
@@ -69,5 +69,26 @@ describe("store formation verdict cap refusal", () => {
     await waitFor(() => expect(saveFormationVerdictAction).toHaveBeenCalled());
     expect(result.current.formationVerdicts).toEqual([saved]);
     expect(result.current.toast).toBeNull();
+  });
+
+  it("leaves the store untouched and shows no Toast when the habit was not found", async () => {
+    vi.mocked(saveFormationVerdictAction).mockResolvedValue(null);
+    const { result } = renderStore();
+    const next = { ...inducted, score: 3 };
+
+    act(() => result.current.saveFormationVerdict(next));
+
+    await waitFor(() => expect(saveFormationVerdictAction).toHaveBeenCalledWith(next));
+    expect(result.current.formationVerdicts).toEqual([next]);
+    expect(result.current.toast).toBeNull();
+  });
+
+  it("rolls back the optimistic verdict when the server action throws", async () => {
+    vi.mocked(saveFormationVerdictAction).mockRejectedValue(new Error("network"));
+    const { result } = renderStore();
+
+    act(() => result.current.saveFormationVerdict({ ...inducted, formed: false }));
+
+    await waitFor(() => expect(result.current.formationVerdicts).toEqual([inducted]));
   });
 });

@@ -262,7 +262,9 @@ describe("addHabit store optimistic behavior", () => {
     // Then: the optimistic entry is rolled back and an explanatory Toast is shown
     expect(result.current.habits).toHaveLength(0);
     expect(result.current.toast?.msg).toBe("Couldn't create habit");
-    expect(result.current.toast?.sub).toMatch(/active habits/i);
+    expect(result.current.toast?.sub).toBe(
+      "You can have at most 3 active habits. Induct one into the Hall of Fame or archive one to free a slot.",
+    );
   });
 
   it("populates loopCue from cue in the optimistic entry when loopCue is absent from the draft", () => {
