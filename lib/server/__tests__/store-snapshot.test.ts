@@ -57,6 +57,10 @@ describe("store snapshot composition", () => {
         ],
         ),
       },
+      // Older history already summarised by month (identity counts add to the totals).
+      todoDoneSummary: {
+        findMany: vi.fn(async () => [{ month: "2029-01", count: 4, identityCounts: { "a runner": 4 } }]),
+      },
       userPreference: {
         upsert: vi.fn(async () => ({
           theme: "light",
@@ -77,9 +81,11 @@ describe("store snapshot composition", () => {
       identity: { statement: "I show up" },
       todos: [{ id: "todo_1", habitIds: ["habit_1"], createdAt: "2030-01-01T00:00:00.000Z" }],
       // Done todos older than the loaded window arrive only as per-identity counts.
-      olderTodoIdentityCounts: { "a runner": 2, "a reader": 1 },
+      olderTodoIdentityCounts: { "a runner": 6, "a reader": 1 },
       todoHistoryStart: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       hasOlderDoneTodos: true,
+      // Summarised months, and an old done todo still awaiting cleanup (findFirst finds one).
+      doneHistory: { months: [{ month: "2029-01", count: 4 }], cleanupPending: true },
       // Feeds per day, for the browser to pick its own day.
       petFeedsUsedByDay: { "2030-01-01": 2 },
     });
