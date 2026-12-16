@@ -37,13 +37,20 @@ type Refusal = { ok: false; reason: string };
 export const SAVING_NOTICE_MS = 600;
 /**
  * After this long the todo shows "Still saving…" and a toast explains that the
- * change stays on screen until the server answers. Nothing is undone or re-sent
+ * change stays on screen until the server answers (up to `SAVE_GIVE_UP_MS`). Nothing is undone or re-sent
  * at that point: the late answer is reconciled like any other (kept on
  * success, undone with a "Couldn't …" toast on failure).
  */
 export const SAVE_SLOW_MS = 8_000;
 export const SAVE_SLOW_TITLE = "Still saving todo";
 export const SAVE_SLOW_MESSAGE = "The server is slow. Your change stays on screen until it is confirmed.";
+/**
+ * A save with no answer after this long (a stalled connection) is given up:
+ * the change is undone with a "Couldn't save todo" toast and later changes to
+ * the todo are sent again. A late success is still shown; a late failure is ignored.
+ */
+export const SAVE_GIVE_UP_MS = 60_000;
+export const SAVE_GIVE_UP_MESSAGE = "Couldn't confirm the change. Try again, or reload to see what was saved.";
 
 /** A todo whose change is waiting for the server: "saving", or "slow" past `SAVE_SLOW_MS`. */
 export type TodoSaving = "saving" | "slow";
@@ -190,6 +197,29 @@ export function useTodoChanges(options: {
         clientLogger.warn("Todo save is slow", { event: `${log.event}_slow`, todoId: id });
         showToast(SAVE_SLOW_TITLE, SAVE_SLOW_MESSAGE);
       }, SAVE_SLOW_MS);
+      // Counted from when the call is sent, not while it waits its turn.
+      const send = () => {
+        const call = action();
+        return new Promise<R>((resolve, reject) => {
+          let gaveUp = false;
+          const timer = setTimeout(() => {
+            gaveUp = true;
+            clientLogger.warn("Todo save gave up", { event: `${log.event}_gave_up`, todoId: id });
+            reject(new Error(SAVE_GIVE_UP_MESSAGE));
+          }, SAVE_GIVE_UP_MS);
+          call.then(
+            (answer) => {
+              clearTimeout(timer);
+              if (!gaveUp) resolve(answer);
+              else if (answer.ok) adopt(answer);
+            },
+            (error: unknown) => {
+              clearTimeout(timer);
+              if (!gaveUp) reject(error);
+            },
+          );
+        });
+      };
       const result = await optimistic<R>({
         apply: () => {
           const shown = (todo: Todo) => later.reduce((next, entry) => entry.change(next), change(todo));
@@ -201,7 +231,7 @@ export function useTodoChanges(options: {
             setTodos((list) => list.map((todo) => (todo.id === id ? withPending(id, todo, base, fields) : todo)));
           };
         },
-        action: () => (held ? action() : enqueue(id, action)),
+        action: () => (held ? send() : enqueue(id, send)),
         isRefused: (answer) => !answer.ok,
         onRefused: refused(log.toast, `${log.event}_refused`),
         onSuccess: (answer) => {

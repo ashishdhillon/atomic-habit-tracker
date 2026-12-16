@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { completeTodoAction, createTodoAction, moveTodoAction, reorderTodosAction, updateTodoAction } from "@/features/todos/actions";
 import { useTodosSlice } from "@/features/todos/store";
-import { SAVE_SLOW_MESSAGE, SAVE_SLOW_MS, SAVE_SLOW_TITLE, SAVING_NOTICE_MS } from "@/features/todos/store-changes";
+import { SAVE_GIVE_UP_MESSAGE, SAVE_GIVE_UP_MS, SAVE_SLOW_MESSAGE, SAVE_SLOW_MS, SAVE_SLOW_TITLE, SAVING_NOTICE_MS } from "@/features/todos/store-changes";
 import { testTodo } from "@/lib/test/fixtures";
 import type { Todo } from "@/lib/types";
 
@@ -115,6 +115,56 @@ describe("todos store: slow saves", () => {
     expect(find(result.current.todos, "t")?.title).toBe("Stretch");
     expect(result.current.todoSaving).toEqual({});
     expect(showToast).toHaveBeenLastCalledWith("Couldn't save todo", "offline");
+  });
+
+  it("gives up on a save that never answers, undoes it, and sends the next change", async () => {
+    const stalled = deferred<UpdateResult>();
+    vi.mocked(updateTodoAction)
+      .mockReturnValueOnce(stalled.promise)
+      .mockResolvedValueOnce({ ok: true, todo: { ...original, favorite: true } });
+    const { result, showToast } = renderSlice();
+
+    let saved!: Promise<boolean>;
+    act(() => {
+      saved = result.current.updateTodo("t", { title: "Stretch well" });
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(SAVE_GIVE_UP_MS);
+      expect(await saved).toBe(false);
+    });
+    expect(find(result.current.todos, "t")?.title).toBe("Stretch");
+    expect(result.current.todoSaving).toEqual({});
+    expect(showToast).toHaveBeenLastCalledWith("Couldn't save todo", SAVE_GIVE_UP_MESSAGE);
+
+    // The stalled call no longer blocks this todo's queue.
+    await act(async () => {
+      expect(await result.current.updateTodo("t", { favorite: true })).toBe(true);
+    });
+    expect(updateTodoAction).toHaveBeenCalledTimes(2);
+    expect(find(result.current.todos, "t")?.favorite).toBe(true);
+  });
+
+  it("still shows a given-up save that lands late, and ignores one that fails late", async () => {
+    const landed = deferred<UpdateResult>();
+    const lost = deferred<UpdateResult>();
+    vi.mocked(updateTodoAction).mockReturnValueOnce(landed.promise).mockReturnValueOnce(lost.promise);
+    const { result } = renderSlice();
+
+    act(() => {
+      void result.current.updateTodo("t", { title: "Stretch well" });
+      void result.current.updateTodo("u", { title: "Read more" });
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(SAVE_GIVE_UP_MS);
+    });
+    expect(find(result.current.todos, "t")?.title).toBe("Stretch");
+
+    await act(async () => {
+      landed.resolve({ ok: true, todo: { ...original, title: "Stretch well" } });
+      lost.reject(new Error("offline"));
+    });
+    expect(find(result.current.todos, "t")?.title).toBe("Stretch well");
+    expect(find(result.current.todos, "u")?.title).toBe("Read");
   });
 
   it("does not block or mark other todos while one is slow", async () => {
