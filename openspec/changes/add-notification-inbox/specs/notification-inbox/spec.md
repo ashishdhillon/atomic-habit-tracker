@@ -3,8 +3,7 @@
 ### Requirement: Bounded per-user notification history
 
 The system SHALL keep at most 50 notifications per user, delete notifications past their
-expiry (14 days; achievements 30 days), and never return expired notifications. *(Limits
-pending product confirmation.)*
+expiry (14 days; achievements 30 days), and never return expired notifications.
 
 #### Scenario: Cap prunes oldest
 - **WHEN** a user has 50 notifications and a new one is generated
@@ -13,6 +12,10 @@ pending product confirmation.)*
 #### Scenario: Expired notifications are pruned
 - **WHEN** a sync runs after a notification's `expiresAt`
 - **THEN** that notification is deleted and is not shown
+
+#### Scenario: Daily budget
+- **WHEN** more than 10 reminders would be generated within 24 hours
+- **THEN** only 10 new cards are created
 
 ### Requirement: Deduplicated, storm-free generation
 
@@ -71,6 +74,14 @@ notification SHALL never be shown again and SHALL NOT be regenerated for the sam
 #### Scenario: Clear all
 - **WHEN** the user activates Clear all
 - **THEN** every notification is deleted and the empty state is shown
+
+#### Scenario: Undo delete
+- **WHEN** the user activates Undo within 5 seconds of deleting or clearing
+- **THEN** the cards are restored, on the server too
+
+#### Scenario: Dismiss a stale card
+- **WHEN** the user dismisses a card whose target no longer exists
+- **THEN** the card is hidden and is not recreated that day
 
 #### Scenario: Delete fails
 - **WHEN** the delete request fails

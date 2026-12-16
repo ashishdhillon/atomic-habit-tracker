@@ -22,8 +22,8 @@ model Notification {
   action    String    // allow-listed action, e.g. "check-in", "feed", "write-entry"
   entityId  String?
   createdAt DateTime  @default(now())
-  readAt    DateTime?
-  deletedAt DateTime? // user deleted: hidden everywhere, kept only as a dedup tombstone until expiresAt
+  readAt      DateTime?
+  dismissedAt DateTime? // dismissed/deleted: hidden, kept as a dedup tombstone
   expiresAt DateTime
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, dedupKey])
@@ -79,35 +79,49 @@ target against the store:
 Each card has an accessible Delete button (`aria-label="Delete notification: <title>"`);
 "Clear all" deletes every visible card. Delete is optimistic in the store and rolls back with
 a toast on failure. Focus moves to the next card (or the empty state) after deletion.
-Tombstones do not count toward the 50-item cap shown to the user.
+Delete and Clear all show a 5 s inline Undo bar.
 
 ### UI
 
 - `NotificationButton` (client, fixed bottom-right, `env(safe-area-inset-*)` offsets, raised
   above the mobile nav and clear of existing FABs) with `aria-label="Notifications, N unread"`,
   `aria-expanded`, `aria-controls`.
-- `NotificationBubble` lazy-loaded; `role="dialog"` `aria-modal="true"`, labelled heading,
+- `NotificationBubble`; `role="dialog"` `aria-modal="true"`, labelled heading,
   focus moved to the heading on open, trapped; Escape / click-away / button close; focus
   returned to the button. Max height `min(70dvh, 28rem)`, `overscroll-behavior: contain`.
 - Backdrop dim/blur only while open; closed state renders only the button.
 - Motion via `m` from framer-motion, disabled under reduced motion.
 - States: empty ("You're all caught up"), loading, failed load (retry button), list.
 
-## Decisions needed (stop point)
+## Decisions (confirmed by product, PR #74 comment 7763079831)
 
-1. **Retention**: cap 50 / expiry 14 days (achievements 30)? Delete read items sooner?
-2. **Triggers**: is the table above the right set? Thresholds (pet health < 40, time-of-day
-   gates 12:00 / 17:00 / 19:00 user-local)?
-3. **Cadence**: sync throttle 15 min; daily cap ~10 new cards; is "missed yesterday" wanted or
-   too nagging?
-4. **Throttle storage**: column on `UserPreference` (migration) vs in-memory (resets per
-   instance, still safe thanks to dedup)?
-5. **Manual delete (confirmed: users can delete notifications)**: each card has a Delete
-   button, plus "Clear all". Deleting sets `deletedAt`; the row is never shown or counted
-   again and acts only as a dedup tombstone so the same reminder is not regenerated that day,
-   then is purged at `expiresAt`. Open question: should "Clear all" also be offered, and
-   should delete be undoable via a short toast?
-6. Approval to write and (later, by a human) apply the Prisma migration.
+1. **Retention**: cap 50 rows per user (tombstones included, so the table is bounded);
+   expiry 14 days, achievements 30 days.
+2. **Triggers**: the table above, including `habit_missed`. `pet_play` deviation: the app has no
+   user "play" interaction, so `pet_play` fires when a living pet has not been fed today after
+   17:00 and targets `/pet` · `visit` (focuses the pet world). `achievement` only fires for
+   verdicts reviewed in the last 14 days so existing Hall-of-Fame entries do not flood the inbox.
+3. **Cadence**: one sync per user per 15 min, at most 10 new cards per rolling 24 h.
+4. **Throttle storage**: server memory (bounded `Map`, recorded only after a successful sync).
+   Safe across instances because dedup is enforced by the unique index.
+5. **Dismiss**: soft — sets `dismissedAt`; the row stays as a tombstone so the same dedup key is
+   never regenerated, until it expires or is pruned.
+6. **Delete**: per-card Delete and Clear all use the same soft tombstone, with a 5 s inline
+   "Undo" bar in the bubble (undo clears `dismissedAt`). Failures restore the cards and show an
+   inline error.
+7. **Migration**: approved; additive `Notification` table only, written but **not applied**.
+
+### Implementation notes
+
+- User-local day/hour come from the browser (validated like todo completion days: within one
+  day of server UTC, hour 0–23), falling back to the server clock.
+- Notifications are not part of the store snapshot: the inbox loads them with a server action
+  on mount (one call per mount), which gives a real loading/failed/retry state and keeps the
+  layout snapshot unchanged. Client state lives in the inbox component.
+- The bubble is a small static client component (no `next/dynamic`); bundle checked with
+  `bundle:check`.
+- Deep links use `?action=` and an optional `ref`; a layout-level `NotificationActionFocus`
+  focuses the element marked `data-notify-action="<action>"` on the destination page.
 
 ## Risks
 

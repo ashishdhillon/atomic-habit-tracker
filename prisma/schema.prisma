@@ -50,6 +50,7 @@ model User {
   pets              Pet[]
   petFeedLogs       PetFeedLog[]
   todos             Todo[]
+  notifications     Notification[]
 }
 
 model Account {
@@ -355,4 +356,29 @@ model TodoHabit {
 
   @@id([todoId, habitId])
   @@index([habitId])
+}
+
+// In-app inbox card. Bounded per user (cap + expiry, pruned on sync) and
+// deduplicated by (userId, dedupKey). `dismissedAt` hides a card (dismiss or
+// delete) but keeps the row as a tombstone so the same reminder is not
+// generated again; clearing it restores the card (undo).
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  kind        String
+  dedupKey    String    @db.VarChar(200)
+  title       String    @db.VarChar(80)
+  body        String    @db.VarChar(200)
+  route       String    @db.VarChar(200)
+  action      String    @db.VarChar(40)
+  entityId    String?
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  dismissedAt DateTime?
+  expiresAt   DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupKey])
+  @@index([userId, createdAt])
 }

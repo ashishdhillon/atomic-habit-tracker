@@ -8,10 +8,10 @@ Issue #73 asks for a small, bounded, in-app inbox (no push/email) whose cards de
 ## What Changes
 
 - New feature slice `features/notifications/` (model / server / actions / store / ui).
-- New Prisma model `Notification` (per-user, capped, deduplicated, expiring). **Requires a
-  migration — High risk, needs explicit human approval before it is written or applied.**
-- Notifications are *derived* from existing data by pure rules in `model/` and upserted
-  server-side on layout load (throttled), keyed by a dedup key so reloads and re-renders can
+- New Prisma model `Notification` (per-user, capped, deduplicated, expiring). Additive migration
+  approved; written but not applied.
+- Notifications are *derived* from existing data by pure rules in `model/` and inserted
+  server-side when the inbox loads (throttled), keyed by a dedup key so reloads and re-renders can
   never create a storm.
 - Floating bottom-right button + anchored scrollable bubble (dims background only while open;
   closes on button, click-away, Escape; returns focus to the button).
@@ -28,11 +28,11 @@ Issue #73 asks for a small, bounded, in-app inbox (no push/email) whose cards de
 
 ## Impact
 
-- `prisma/schema.prisma` + migration (pending approval), `features/notifications/**`,
-  `app/(root)/layout.tsx` (snapshot + mount button), `lib/store/` slice, tests, README/AGENTS.
-- Bundle: UI bubble lazy-loaded (`next/dynamic`) so first-load stays under 230 KB gz.
+- `prisma/schema.prisma` + migration (approved, not applied), `features/notifications/**`,
+  `app/(root)/layout.tsx` (mounts the inbox and the deep-link focuser), `lib/store/` slice, tests, README/AGENTS.
+- Bundle: small client component; verified with `bundle:check`.
 
-## Open product decisions (BLOCKING — see design.md §Decisions needed)
+## Decisions
 
-Retention cap, expiry, trigger set and cadence are proposed below but **not final**.
-Implementation does not start until they are confirmed.
+Confirmed in PR comment 7763079831 — see design.md §Decisions. Migration approved
+(written, not applied).
