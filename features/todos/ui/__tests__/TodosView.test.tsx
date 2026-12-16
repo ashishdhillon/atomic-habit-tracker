@@ -309,6 +309,42 @@ describe("TodosView list", () => {
     expect(screen.getByRole("dialog", { name: "Edit todo" })).toBeTruthy();
   });
 
+  it("closes the editor at once on save while the server is slow, then keeps it closed on success", async () => {
+    // Given: a save that has not answered yet
+    let answer!: (ok: boolean) => void;
+    const updateTodo = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    renderView({ updateTodo, todos: [testTodo({ id: "a", title: "Stretch" })] });
+
+    // When: the user renames it and saves
+    fireEvent.click(screen.getByRole("button", { name: 'Edit "Stretch"' }));
+    fireEvent.change(screen.getByRole("textbox", { name: /^title/i }), { target: { value: "Stretch well" } });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    // Then: the dialog is gone before the server answers, and stays gone after it succeeds
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(updateTodo).toHaveBeenCalledWith("a", expect.objectContaining({ title: "Stretch well" }));
+    await act(async () => answer(true));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("reopens a failed edit with the user's changes so it can be retried once", async () => {
+    // Given: the first save fails, the retry succeeds
+    const updateTodo = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    renderView({ updateTodo, todos: [testTodo({ id: "a", title: "Stretch" })] });
+
+    // When: the user saves a rename and it fails
+    fireEvent.click(screen.getByRole("button", { name: 'Edit "Stretch"' }));
+    fireEvent.change(screen.getByRole("textbox", { name: /^title/i }), { target: { value: "Stretch well" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /save/i })));
+
+    // Then: the editor is back with the typed title; saving again sends one more write and closes
+    expect(screen.getByRole("dialog", { name: "Edit todo" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: /^title/i }) as HTMLInputElement).value).toBe("Stretch well");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /save/i })));
+    expect(updateTodo).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("offers Turn into habit only on open recurring todos", () => {
     // Given: an open weekly todo, a one-off todo and a finished weekly todo
     renderView({

@@ -2,7 +2,7 @@
 
 import { ListTodo } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useStoreContext } from "@/components/StoreProvider";
 import { Card, EmptyState, PageHeader, Skeleton, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
@@ -12,6 +12,7 @@ import { clientLogger } from "@/lib/logger-client";
 import type { Todo } from "@/lib/types";
 
 import { TodoEditor } from "../editor/TodoEditor";
+import type { TodoFormState } from "../editor/todo-form";
 import { QuickAdd } from "./QuickAdd";
 import { TodoList } from "./TodoList";
 import styles from "./TodosView.module.css";
@@ -48,6 +49,23 @@ const TodoWeek = dynamic(() => import("../week/TodoWeek").then((mod) => mod.Todo
 export function TodosView() {
   const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, createTodo } = useStoreContext();
   const [editing, setEditing] = useState<Todo | null>(null);
+  // The form of an edit whose save failed after the dialog closed, reopened for a retry.
+  const [retryForm, setRetryForm] = useState<TodoFormState | undefined>(undefined);
+  const todosRef = useRef(todos);
+  useEffect(() => {
+    todosRef.current = todos;
+  }, [todos]);
+  const openEditor = useCallback((todo: Todo) => {
+    setRetryForm(undefined);
+    setEditing(todo);
+  }, []);
+  const saveFailed = useCallback((todo: Todo, form: TodoFormState) => {
+    // Nothing to retry once the todo itself is gone (deleted meanwhile).
+    const latest = todosRef.current.find((item) => item.id === todo.id);
+    if (!latest) return;
+    setRetryForm(form);
+    setEditing(latest);
+  }, []);
   const today = todayKey();
   const canAdd = canAddOpen(todos);
 
@@ -91,20 +109,28 @@ export function TodosView() {
               todos={todos}
               today={today}
               habits={habits}
-              onEdit={setEditing}
+              onEdit={openEditor}
               olderDone={{ hasMore: hasMoreDoneTodos, loading: loadingOlderDoneTodos, onLoad: loadOlderDone }}
             />
           </TabPanel>
           <TabPanel value="board" className={styles.panel}>
-            <TodoBoard todos={todos} today={today} habits={habits} onEdit={setEditing} />
+            <TodoBoard todos={todos} today={today} habits={habits} onEdit={openEditor} />
           </TabPanel>
           <TabPanel value="week" className={styles.panel}>
-            <TodoWeek todos={todos} today={today} habits={habits} onEdit={setEditing} />
+            <TodoWeek todos={todos} today={today} habits={habits} onEdit={openEditor} />
           </TabPanel>
         </Tabs>
       )}
 
-      {editing ? <TodoEditor todo={editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? (
+        <TodoEditor
+          key={`${editing.id}:${retryForm ? "retry" : "edit"}`}
+          todo={editing}
+          initialForm={retryForm}
+          onClose={() => setEditing(null)}
+          onSaveFailed={(form) => saveFailed(editing, form)}
+        />
+      ) : null}
     </div>
   );
 }

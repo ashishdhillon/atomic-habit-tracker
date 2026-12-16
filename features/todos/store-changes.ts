@@ -32,6 +32,15 @@ import { copyTodoFields, reconcileTodos, reinsertTodo, type TodoField } from "./
 import { todoRefusalMessage } from "./model/todo-refusals";
 
 type Refusal = { ok: false; reason: string };
+
+/**
+ * How long an edit may wait for the server before it is undone on screen and
+ * the user is told to try again. The request itself keeps its place in the
+ * queue, so a retry is never sent alongside it; if it lands late, its saved
+ * fields are shown after all.
+ */
+export const SAVE_TIMEOUT_MS = 15_000;
+export const SAVE_TIMEOUT_MESSAGE = "The server took too long to answer. Check your connection and try again.";
 type ChangeResult = { ok: true; todo: Todo; next?: Todo | null; removedNextId?: string | null } | Refusal;
 
 /** One change that is shown on screen but not yet confirmed by the server. */
@@ -143,6 +152,19 @@ export function useTodoChanges(options: {
       const later = held ? (pending.current.get(id) ?? []) : [];
       pending.current.set(id, held ? [item, ...later] : [...(pending.current.get(id) ?? []), item]);
 
+      let timedOut = false;
+      /** Show the server's saved version of this change's fields (also when it answers after the timeout). */
+      const adopt = (answer: Extract<ChangeResult, { ok: true }>) => {
+        // Only what this change was about is taken from the server's answer.
+        const saved = copyTodoFields(confirmed.current.get(id) ?? answer.todo, answer.todo, [...fields, "updatedAt"]);
+        if (pending.current.has(id)) confirmed.current.set(id, saved);
+        setTodos((list) => {
+          const row = list.find((todo) => todo.id === id);
+          const merged = row ? withPending(id, row, saved, [...fields, "updatedAt"]) : saved;
+          return reconcileTodos(list, id, merged, answer);
+        });
+      };
+
       const result = await optimistic<R>({
         apply: () => {
           const shown = (todo: Todo) => later.reduce((next, entry) => entry.change(next), change(todo));
@@ -154,20 +176,32 @@ export function useTodoChanges(options: {
             setTodos((list) => list.map((todo) => (todo.id === id ? withPending(id, todo, base, fields) : todo)));
           };
         },
-        action: () => (held ? action() : enqueue(id, action)),
+        action: () => {
+          const queued = held ? action() : enqueue(id, action);
+          return new Promise<R>((resolve, reject) => {
+            const timer = setTimeout(() => {
+              timedOut = true;
+              reject(new Error(SAVE_TIMEOUT_MESSAGE));
+            }, SAVE_TIMEOUT_MS);
+            queued.then(
+              (answer) => {
+                clearTimeout(timer);
+                if (!timedOut) resolve(answer);
+                else if (answer.ok) adopt(answer);
+              },
+              (error: unknown) => {
+                clearTimeout(timer);
+                if (!timedOut) reject(error);
+              },
+            );
+          });
+        },
         isRefused: (answer) => !answer.ok,
         onRefused: refused(log.toast, `${log.event}_refused`),
         onSuccess: (answer) => {
           if (!answer.ok) return;
-          // Only what this change was about is taken from the server's answer.
-          const saved = copyTodoFields(confirmed.current.get(id) ?? answer.todo, answer.todo, [...fields, "updatedAt"]);
           forget(id, item);
-          if (pending.current.has(id)) confirmed.current.set(id, saved);
-          setTodos((list) => {
-            const row = list.find((todo) => todo.id === id);
-            const merged = row ? withPending(id, row, saved, [...fields, "updatedAt"]) : saved;
-            return reconcileTodos(list, id, merged, answer);
-          });
+          adopt(answer);
         },
         failure: { log: `${log.info} failed`, event: `${log.event}_failed`, context: { todoId: id }, toast: log.toast },
         showToast,
