@@ -76,6 +76,46 @@ export async function countActiveHabits(userId: string, db: DbClient | Tx = defa
  * Postgres releases the lock when the transaction ends; other users are never
  * blocked. The `habits:` prefix keeps it separate from the todo-cap lock.
  */
+/**
+ * Explicit interactive-transaction limits. Prisma's defaults (maxWait 2 s,
+ * timeout 5 s) are too tight for a slow database plus a queue of requests
+ * waiting on the per-user advisory lock.
+ */
+export const HABIT_TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
+
+/** Result returned when the transaction could not start or finish in time. */
+export const HABIT_TX_BUSY = { ok: false, reason: "busy" } as const;
+
+/**
+ * True for transient "try again" failures: Prisma P2028 (transaction could
+ * not start or timed out) and Postgres lock_not_available (55P03).
+ */
+export function isTransientTxError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: unknown }).code;
+  const metaCode = (error as { meta?: { code?: unknown } }).meta?.code;
+  return code === "P2028" || code === "55P03" || metaCode === "55P03";
+}
+
+/**
+ * Run `fn` in a habit-cap transaction with explicit limits, turning transient
+ * timeouts into a `busy` result instead of a thrown (500) error.
+ */
+export async function runHabitTransaction<T>(
+  db: DbClient,
+  userId: string,
+  event: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T | typeof HABIT_TX_BUSY> {
+  try {
+    return await db.$transaction(fn, HABIT_TX_OPTIONS);
+  } catch (error) {
+    if (!isTransientTxError(error)) throw error;
+    log.warn("Habit transaction timed out", { event, userId: redactUserId(userId), error });
+    return HABIT_TX_BUSY;
+  }
+}
+
 export async function lockUserHabits(tx: Tx, userId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`habits:${userId}`}))`;
 }
@@ -91,7 +131,7 @@ export type CreateHabitResult =
   // `promotedTodoRemoved` is only set by the "Turn into habit" action: true
   // when the source todo is gone, false when it could not be removed.
   | { ok: true; habit: Habit; promotedTodoRemoved?: boolean }
-  | { ok: false; reason: "cap" };
+  | { ok: false; reason: "cap" | "busy" };
 
 export async function createHabit(
   userId: string,
@@ -112,7 +152,7 @@ export async function createHabit(
   // `countActiveHabits`, so they never block a new create. The count and the
   // insert share one transaction behind a per-user lock so simultaneous creates
   // cannot all slip under the cap.
-  return db.$transaction(async (tx): Promise<CreateHabitResult> => {
+  return runHabitTransaction(db, userId, "repo.habit.create.busy", async (tx): Promise<CreateHabitResult> => {
     await lockUserHabits(tx, userId);
     const activeCount = await countActiveHabits(userId, tx);
     if (activeCount >= MAX_ACTIVE_HABITS) {

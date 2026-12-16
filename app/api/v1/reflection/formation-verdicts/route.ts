@@ -1,4 +1,4 @@
-import { handleApiError, jsonError, jsonOk, readJson, withApiUser } from "@/lib/api/http";
+import { busyError, handleApiError, jsonError, jsonOk, readJson, withApiUser } from "@/lib/api/http";
 import { formationVerdictSchema } from "@/features/habits/contracts";
 import { logger } from "@/lib/logger";
 import { listFormationVerdicts, saveFormationVerdict } from "@/features/habits/server";
@@ -25,6 +25,10 @@ export async function POST(request: Request) {
 
     if (!verdict) {
       return jsonError("not_found", "Habit was not found.", 404);
+    }
+
+    if ("ok" in verdict && verdict.reason === "busy") {
+      return busyError();
     }
 
     if ("ok" in verdict) {

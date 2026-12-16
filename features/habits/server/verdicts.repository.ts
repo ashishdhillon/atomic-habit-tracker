@@ -13,7 +13,7 @@ import type { FormationVerdict } from "@/lib/types";
 
 import { formationVerdictSchema } from "../contracts";
 import { MAX_ACTIVE_HABITS } from "../model/habit-cap";
-import { countActiveHabits, lockUserHabits } from "./habits.repository";
+import { countActiveHabits, lockUserHabits, runHabitTransaction } from "./habits.repository";
 
 type DbClient = typeof defaultDb;
 
@@ -54,7 +54,7 @@ export async function listFormationVerdicts(userId: string, db: DbClient = defau
  * it. Reactivation must respect the active-habit cap like a create does, so it
  * is refused with `{ ok: false, reason: "cap" }` when no slot is free.
  */
-export type SaveFormationVerdictResult = FormationVerdict | null | { ok: false; reason: "cap" };
+export type SaveFormationVerdictResult = FormationVerdict | null | { ok: false; reason: "cap" | "busy" };
 
 export async function saveFormationVerdict(
   userId: string,
@@ -71,7 +71,7 @@ export async function saveFormationVerdict(
   const decision = data.formed ? "formed" : "keep_practicing";
   const reviewedAt = data.reviewedAt ? new Date(data.reviewedAt) : new Date();
 
-  return db.$transaction(async (tx): Promise<SaveFormationVerdictResult> => {
+  return runHabitTransaction(db, userId, "repo.formationVerdict.busy", async (tx): Promise<SaveFormationVerdictResult> => {
     await lockUserHabits(tx, userId);
     const habit = await tx.habit.findFirst({ where: { id: data.habitId, userId } });
 

@@ -59,6 +59,17 @@ describe("store formation verdict cap refusal", () => {
     expect(result.current.formationVerdicts).toEqual([inducted]);
   });
 
+  it("rolls back and asks to retry when the server is busy", async () => {
+    vi.mocked(saveFormationVerdictAction).mockResolvedValue({ ok: false, reason: "busy" });
+    const { result } = renderStore();
+
+    act(() => result.current.saveFormationVerdict({ ...inducted, formed: false }));
+
+    await waitFor(() => expect(result.current.toast?.msg).toBe("Couldn't save verdict"));
+    expect(result.current.toast?.sub).toBe("The server is busy. Please try again in a moment.");
+    expect(result.current.formationVerdicts).toEqual([inducted]);
+  });
+
   it("keeps the new verdict when the server accepts it", async () => {
     const saved = { ...inducted, formed: false };
     vi.mocked(saveFormationVerdictAction).mockResolvedValue(saved);

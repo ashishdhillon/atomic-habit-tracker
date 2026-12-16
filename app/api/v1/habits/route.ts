@@ -1,4 +1,4 @@
-import { handleApiError, jsonError, jsonOk, readJson, withApiUser } from "@/lib/api/http";
+import { busyError, handleApiError, jsonError, jsonOk, readJson, withApiUser } from "@/lib/api/http";
 import { habitCreateSchema } from "@/features/habits/contracts";
 import { logger } from "@/lib/logger";
 import { createHabit, listHabits } from "@/features/habits/server";
@@ -23,6 +23,10 @@ export async function POST(request: Request) {
     // The active-habit cap is a client-visible refusal, not an unexpected
     // failure, so surface it as 409 Conflict (distinct from a 500) with the
     // reason code so API clients can react precisely.
+    if (!result.ok && result.reason === "busy") {
+      return busyError();
+    }
+
     if (!result.ok) {
       log.info("POST /api/v1/habits refused — active cap reached", { event: "api.habits.capped", userId });
       return jsonError("habit_cap_reached", "You can have at most 3 active habits at a time.", 409);

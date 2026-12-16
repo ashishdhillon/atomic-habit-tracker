@@ -21,6 +21,7 @@ import { MAX_ACTIVE_HABITS } from "./model/habit-cap";
 import { normalizeDraft } from "./model/habit-draft";
 import { useCheckInMutations } from "./store-check-ins";
 
+const BUSY_TOAST_SUB = "The server is busy. Please try again in a moment.";
 export type HabitsSlice = Pick<
   StoreState,
   | "habits"
@@ -91,6 +92,8 @@ export function useHabitsSlice(
             "Couldn't create habit",
             `You can have at most ${MAX_ACTIVE_HABITS} active habits. Induct one into the Hall of Fame or archive one to free a slot.`,
           );
+        } else if (result.reason === "busy") {
+          showToast("Couldn't create habit", BUSY_TOAST_SUB);
         }
       },
       onSuccess: (result) => {
@@ -194,12 +197,17 @@ export function useHabitsSlice(
       // Re-reviewing an inducted habit as "keep practicing" reactivates it, which
       // the server refuses when all active slots are taken.
       isRefused: (saved) => Boolean(saved && "ok" in saved),
-      onRefused: () => {
+      onRefused: (saved) => {
+        const reason = saved && "ok" in saved ? saved.reason : "cap";
         clientLogger.warn("Formation verdict refused", {
           event: "store.formation.save_refused",
           habitId: verdict.habitId,
-          reason: "cap",
+          reason,
         });
+        if (reason === "busy") {
+          showToast("Couldn't save verdict", BUSY_TOAST_SUB);
+          return;
+        }
         showToast(
           "Couldn't move habit back to practice",
           `You already have ${MAX_ACTIVE_HABITS} active habits. Archive or induct one to free a slot.`,

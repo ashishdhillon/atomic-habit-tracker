@@ -50,6 +50,13 @@ export function validationError(error: ZodError) {
   return jsonError("validation_failed", "Request validation failed.", 422, error.flatten().fieldErrors);
 }
 
+/** Retryable 503 for transient database contention (e.g. a transaction timeout). */
+export function busyError() {
+  const response = jsonError("busy", "The server is busy. Please try again.", 503);
+  response.headers.set("Retry-After", "2");
+  return response;
+}
+
 export function unknownError() {
   return jsonError("internal_error", "Something went wrong.", 500);
 }

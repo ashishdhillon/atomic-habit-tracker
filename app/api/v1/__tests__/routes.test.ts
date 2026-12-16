@@ -293,6 +293,23 @@ describe("API v1 route contracts", () => {
     await expect(jsonBody(response)).resolves.toMatchObject({ ok: false, error: { code: "habit_cap_reached" } });
   });
 
+  it("returns a retryable 503 when the habit create or verdict transaction times out", async () => {
+    mocks.session = { user: { id: "user_1" } };
+    mocks.createHabit.mockResolvedValue({ ok: false, reason: "busy" });
+    mocks.saveFormationVerdict.mockResolvedValue({ ok: false, reason: "busy" });
+    const habits = await import("@/app/api/v1/habits/route");
+    const verdicts = await import("@/app/api/v1/reflection/formation-verdicts/route");
+
+    const created = await habits.POST(jsonRequest("https://atomicly.test/api/v1/habits", { name: "Read", identity: "reader" }));
+    const saved = await verdicts.POST(jsonRequest("https://atomicly.test/api/v1/reflection/formation-verdicts", { habitId: "habit_1", score: 3, formed: false }));
+
+    for (const response of [created, saved]) {
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Retry-After")).toBe("2");
+      await expect(jsonBody(response)).resolves.toMatchObject({ ok: false, error: { code: "busy" } });
+    }
+  });
+
   it("rejects missing weekly review query params before repository reads", async () => {
     mocks.session = { user: { id: "user_1" } };
     const { GET } = await import("@/app/api/v1/reflection/weekly-review/route");
