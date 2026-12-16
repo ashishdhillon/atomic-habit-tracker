@@ -92,6 +92,7 @@ export function TodoDndColumn({ column, today, habits, allTargets, onMoveTo, onE
           {column.title}
           {column.caption ? <span className={styles.caption}> {column.caption}</span> : null}
         </h2>
+        {column.current ? <span className={styles.todayBadge}>Today</span> : null}
         <span className={styles.count} aria-label={`${column.todos.length + upcoming.length} todos`}>
           {column.todos.length + upcoming.length}
         </span>

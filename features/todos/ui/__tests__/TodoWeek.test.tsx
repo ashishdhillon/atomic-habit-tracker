@@ -244,4 +244,29 @@ describe("TodoWeek", () => {
     expect(column("Wed").getAttribute("aria-current")).toBe("date");
     expect(column("Tue").getAttribute("aria-current")).toBeNull();
   });
+
+  it("shows a visible Today badge on today's column even when it is empty", () => {
+    // Given / When: the week renders with no todos at all
+    renderWeek([]);
+
+    // Then: only Wednesday carries the text cue, and the heading stays the date
+    expect(within(column("Wed")).getByText("Today")).toBeTruthy();
+    expect(within(column("Tue")).queryByText("Today")).toBeNull();
+    expect(within(column("Wed")).getByRole("heading").textContent).toBe("Wed Jan 9");
+  });
+
+  it("shows no Today badge when today falls outside the rendered week", () => {
+    // Given / When: today is a Sunday at the week boundary; the week is Mon 7 - Sun 13
+    const context = testStoreContext({ todos: [] });
+    render(
+      <StoreContextProvider value={context}>
+        <TodoWeek todos={[]} today="2030-01-13" habits={[]} onEdit={vi.fn()} />
+      </StoreContextProvider>,
+    );
+
+    // Then: Sunday is today and Monday is not
+    expect(column("Sun").getAttribute("aria-current")).toBe("date");
+    expect(within(column("Sun")).getByText("Today")).toBeTruthy();
+    expect(screen.getAllByText("Today")).toHaveLength(1);
+  });
 });
