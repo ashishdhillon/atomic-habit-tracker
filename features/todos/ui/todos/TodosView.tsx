@@ -48,12 +48,20 @@ const TodoWeek = dynamic(() => import("../week/TodoWeek").then((mod) => mod.Todo
 export function TodosView() {
   const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, createTodo } = useStoreContext();
   const [editing, setEditing] = useState<Todo | null>(null);
-  const today = todayKey();
+  const [today, setToday] = useState(() => todayKey());
   const canAdd = canAddOpen(todos);
 
   useEffect(() => {
     clientLogger.info("Page viewed", { page: "todos" });
   }, []);
+
+  // Roll "today" over at local midnight so the Week highlight and due labels move on.
+  useEffect(() => {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = setTimeout(() => setToday(todayKey()), midnight.getTime() - now.getTime());
+    return () => clearTimeout(timer);
+  }, [today]);
 
 
   return (

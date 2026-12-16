@@ -13,7 +13,7 @@ vi.mock("../board/TodoBoard", () => ({
   TodoBoard: ({ todos }: { todos: Todo[] }) => <p>Board view with {todos.length} todos</p>,
 }));
 vi.mock("../week/TodoWeek", () => ({
-  TodoWeek: ({ todos }: { todos: Todo[] }) => <p>Week view with {todos.length} todos</p>,
+  TodoWeek: ({ todos, today }: { todos: Todo[]; today: string }) => <p data-today={today}>Week view with {todos.length} todos</p>,
 }));
 
 /**
@@ -360,5 +360,46 @@ describe("TodosView tabs", () => {
     // Then: the week view loads
     expect(await screen.findByText("Week view with 2 todos")).toBeTruthy();
     expect(tabs.getByRole("tab", { name: "Week" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  describe("at local midnight", () => {
+    beforeEach(() => {
+      // Wednesday 9 January 2030, 30 seconds before local midnight.
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+      vi.setSystemTime(new Date(2030, 0, 9, 23, 59, 30));
+    });
+
+    async function openWeek() {
+      renderView({ todos: [testTodo({ id: "a", title: "Stretch" })] });
+      fireEvent.click(screen.getByRole("tab", { name: "Week" }));
+      return screen.findByText(/Week view/);
+    }
+
+    it("moves today to the next day once local midnight passes", async () => {
+      // Given: the Week tab is open on Wednesday evening
+      const week = await openWeek();
+      expect(week.getAttribute("data-today")).toBe("2030-01-09");
+
+      // When: the clock passes midnight
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
+
+      // Then: Thursday is today
+      expect(screen.getByText(/Week view/).getAttribute("data-today")).toBe("2030-01-10");
+    });
+
+    it("keeps today until midnight actually arrives", async () => {
+      // Given: the Week tab is open on Wednesday evening
+      await openWeek();
+
+      // When: time moves on but stays before midnight
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+
+      // Then: Wednesday is still today
+      expect(screen.getByText(/Week view/).getAttribute("data-today")).toBe("2030-01-09");
+    });
   });
 });
