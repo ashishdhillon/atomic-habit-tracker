@@ -15,14 +15,32 @@
   align-items: start;
 }
 
-/* Seven days, Monday to Sunday: scroll sideways on small screens. */
+/*
+ * Seven days, Monday to Sunday. Below desktop the row scrolls sideways inside
+ * this box (never the page): each day keeps a readable width, snaps into place,
+ * and the next day peeks in so the scroll is discoverable.
+ */
 .week {
   display: grid;
-  grid-template-columns: repeat(7, minmax(180px, 1fr));
+  grid-template-columns: repeat(7, minmax(220px, 1fr));
   gap: var(--space-3);
   align-items: start;
+  max-width: 100%;
   overflow-x: auto;
-  padding-bottom: var(--space-2);
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-3);
+}
+.week > * {
+  scroll-snap-align: start;
+}
+
+@media (max-width: 479px) {
+  /* One day plus a peek of the next at 320px. */
+  .week {
+    grid-template-columns: repeat(7, minmax(78vw, 1fr));
+  }
 }
 
 @media (max-width: 767px) {
