@@ -406,4 +406,44 @@ describe("PetEcosystem world", () => {
     expect(pond?.getAttribute("role")).toBe("img");
     expect(bush?.getAttribute("role")).toBe("img");
   });
+
+  it("keeps world hunger in step with the companion's Fullness across feeds, rollbacks and ticks", () => {
+    vi.useFakeTimers();
+    try {
+      const meters = (name: string) =>
+        screen.getAllByRole("meter", { name }).map((m) => Number(m.getAttribute("value") ?? m.getAttribute("aria-valuenow")));
+      // Given two pets: Pip empty, Bo full (already at max)
+      const pip = makePet({ satiety: 0 });
+      const bo = makePet({ id: "pet_2", name: "Bo", seed: 999, satiety: 3 });
+      const view = (pets: Pet[]) => (
+        <StoreContextProvider value={testStoreContext({ pets })}>
+          <PetEcosystem />
+        </StoreContextProvider>
+      );
+      const { rerender, unmount } = render(view([pip, bo]));
+      act(() => vi.advanceTimersByTime(2000));
+      expect(meters("hunger")).toEqual([0, 100]);
+      expect(meters("Fullness")).toEqual(meters("hunger"));
+
+      // When Pip is fed one unit (store applies the optimistic satiety) while ticks keep running
+      rerender(view([{ ...pip, satiety: 1 }, bo]));
+      act(() => vi.advanceTimersByTime(250));
+      // Then Pip's world hunger matches its Fullness and Bo is untouched
+      expect(meters("hunger")).toEqual([33, 100]);
+      expect(meters("Fullness")).toEqual(meters("hunger"));
+      act(() => vi.advanceTimersByTime(5000));
+      expect(meters("hunger")).toEqual([33, 100]);
+
+      // When the save is rejected and the store rolls back
+      rerender(view([pip, bo]));
+      expect(meters("hunger")).toEqual([0, 100]);
+
+      // When the page reloads with the saved fed state
+      unmount();
+      render(view([{ ...pip, satiety: 1 }, bo]));
+      expect(meters("hunger")).toEqual([33, 100]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

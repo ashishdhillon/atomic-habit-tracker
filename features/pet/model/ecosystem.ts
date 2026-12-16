@@ -16,6 +16,12 @@
  * one, with all randomness coming from the passed-in RNG. This keeps it fully
  * testable. It is scenery and play only — nothing is saved to the server and
  * it never changes the pet's real (persisted) health.
+ *
+ * Hunger is the one exception to "scenery only": it mirrors the companion's
+ * real Fullness (persisted satiety) so the world card and the companion card
+ * show the same food need. The ecosystem never drains or refills it itself;
+ * the caller syncs it with `syncHunger` whenever satiety changes (feeding or
+ * real-time decay).
  */
 
 import { openingLine, replyLine, soloLine } from "./chatter";
@@ -54,9 +60,9 @@ export type ActionId =
 
 /** Which need each action satisfies, and by how much when it finishes. */
 const ACTION_REWARD: Record<ActionId, Partial<Record<NeedId, number>>> = {
-  eat: { hunger: 45 },
+  eat: {},
   drink: { thirst: 60 },
-  hunt: { hunger: 35, fun: 25 },
+  hunt: { fun: 25 },
   sleep: { energy: 70 },
   play: { fun: 45, energy: -10 },
   chat: { social: 45, fun: 10 },
@@ -128,6 +134,23 @@ export interface EcosystemPet {
   id: string;
   name: string;
   seed: number;
+  /** Real fullness as 0..100 (satiety ratio × 100). Omitted = random start. */
+  hunger?: number;
+}
+
+/**
+ * Overwrite each agent's hunger with the pet's real fullness (0..100). Agents
+ * missing from `hungerById` are left untouched. Pure: returns a new state, or
+ * the same one when nothing changed.
+ */
+export function syncHunger(state: EcosystemState, hungerById: ReadonlyMap<string, number>): EcosystemState {
+  if (!state.agents.some((a) => hungerById.has(a.id) && a.needs.hunger !== clamp(hungerById.get(a.id)!))) return state;
+  return {
+    ...state,
+    agents: state.agents.map((a) =>
+      hungerById.has(a.id) ? { ...a, needs: { ...a.needs, hunger: clamp(hungerById.get(a.id)!) } } : a,
+    ),
+  };
 }
 
 /** Build the starting ecosystem for a world and its pets. Deterministic. */
@@ -148,6 +171,7 @@ export function createEcosystem(world: World, pets: readonly EcosystemPet[]): Ec
       const personality = personalityFor(pet.seed);
       const petRng = mulberry32(deriveSeed(pet.seed, "eco-start"));
       const needs = Object.fromEntries(NEEDS.map((n) => [n, randInt(petRng, 55, 95)])) as Record<NeedId, number>;
+      if (pet.hunger !== undefined) needs.hunger = clamp(pet.hunger);
       const x = randInt(petRng, 60, WORLD_WIDTH - 60);
       return {
         id: pet.id,
@@ -270,6 +294,8 @@ export function stepEcosystem(prev: EcosystemState, dt: number, rng: () => numbe
 
   for (const agent of state.agents) {
     for (const need of NEEDS) {
+      // Hunger mirrors real fullness and is synced by the caller, not simulated.
+      if (need === "hunger") continue;
       // A sleeping pet barely drains energy and recovers it instead.
       const rate = agent.action === "sleep" && agent.busy !== null && need === "energy" ? -6 : BASE_DECAY[need];
       agent.needs[need] = clamp(agent.needs[need] - rate * decayMultiplier(agent.personality, need) * dt * 0.5);

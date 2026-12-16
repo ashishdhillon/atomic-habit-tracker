@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { mulberry32 } from "../genome";
-import { createEcosystem, scoreActions, stepEcosystem, NEEDS, type EcosystemState } from "../ecosystem";
+import { createEcosystem, scoreActions, stepEcosystem, syncHunger, NEEDS, type EcosystemState } from "../ecosystem";
 import { personalityFor, TRAIT_COUNT, TRAITS } from "../personality";
 import { generateWorld } from "../world";
 
@@ -105,5 +105,30 @@ describe("ecosystem", () => {
     expect(best).toBe("drink");
     // A lone pet has nobody to chat with.
     expect(scores.chat).toBe(0);
+  });
+});
+
+describe("hunger mirrors real fullness", () => {
+  it("starts each agent's hunger at its pet's fullness, clamped to 0..100", () => {
+    const eco = createEcosystem(world, [
+      { ...pets[0], hunger: 40 },
+      { ...pets[1], hunger: 140 },
+    ]);
+    expect(eco.agents.map((a) => a.needs.hunger)).toEqual([40, 100]);
+  });
+
+  it("never drains or refills hunger while the world runs, even when pets eat or hunt", () => {
+    // Given a starving and a full pet
+    const eco = run(createEcosystem(world, [{ ...pets[0], hunger: 0 }, { ...pets[1], hunger: 100 }]), 120);
+    // Then the simulation leaves both at their real fullness
+    expect(eco.agents.map((a) => a.needs.hunger)).toEqual([0, 100]);
+  });
+
+  it("syncHunger updates only the listed pets and keeps identity when nothing changed", () => {
+    const eco = createEcosystem(world, [{ ...pets[0], hunger: 20 }, { ...pets[1], hunger: 50 }]);
+    expect(syncHunger(eco, new Map([["a", 20]]))).toBe(eco);
+    const next = syncHunger(eco, new Map([["a", 87], ["ghost", 10]]));
+    expect(next.agents.map((a) => a.needs.hunger)).toEqual([87, 50]);
+    expect(eco.agents[0].needs.hunger).toBe(20);
   });
 });
