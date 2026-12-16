@@ -20,6 +20,9 @@ describe("formation verdict repository", () => {
       reviewedAt: dates.reviewed,
     };
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       formationVerdict: {
         findMany: vi.fn(async () => [record]),
         upsert: vi.fn(async () => record),

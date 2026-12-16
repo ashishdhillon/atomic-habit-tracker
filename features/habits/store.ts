@@ -21,6 +21,7 @@ import { MAX_ACTIVE_HABITS } from "./model/habit-cap";
 import { normalizeDraft } from "./model/habit-draft";
 import { useCheckInMutations } from "./store-check-ins";
 
+const BUSY_TOAST_SUB = "The server is busy. Please try again in a moment.";
 export type HabitsSlice = Pick<
   StoreState,
   | "habits"
@@ -89,8 +90,10 @@ export function useHabitsSlice(
         if (result.reason === "cap") {
           showToast(
             "Couldn't create habit",
-            `You can have at most ${MAX_ACTIVE_HABITS} active habits. Induct one into the Hall of Fame to free a slot.`,
+            `You can have at most ${MAX_ACTIVE_HABITS} active habits. Induct one into the Hall of Fame or archive one to free a slot.`,
           );
+        } else if (result.reason === "busy") {
+          showToast("Couldn't create habit", BUSY_TOAST_SUB);
         }
       },
       onSuccess: (result) => {
@@ -175,10 +178,7 @@ export function useHabitsSlice(
   }, []);
 
   const saveFormationVerdict = useCallback((verdict: FormationVerdict) => {
-    setFormationVerdicts((current) => [
-      ...current.filter((item) => item.habitId !== verdict.habitId),
-      verdict,
-    ]);
+    let previous: FormationVerdict | undefined;
     clientLogger.info("Saving formation verdict", {
       event: "store.formation.save",
       habitId: verdict.habitId,
@@ -186,9 +186,41 @@ export function useHabitsSlice(
       score: verdict.score,
     });
     void optimistic({
+      apply: () => {
+        setFormationVerdicts((current) => {
+          previous = current.find((item) => item.habitId === verdict.habitId);
+          return [...current.filter((item) => item.habitId !== verdict.habitId), verdict];
+        });
+        // Restore only this habit's entry so verdicts saved for other habits
+        // while this request was in flight survive the rollback.
+        return () =>
+          setFormationVerdicts((current) => [
+            ...current.filter((item) => item.habitId !== verdict.habitId),
+            ...(previous ? [previous] : []),
+          ]);
+      },
       action: () => saveFormationVerdictAction(verdict),
+      // Re-reviewing an inducted habit as "keep practicing" reactivates it, which
+      // the server refuses when all active slots are taken.
+      isRefused: (saved) => Boolean(saved && "ok" in saved),
+      onRefused: (saved) => {
+        const reason = saved && "ok" in saved ? saved.reason : "cap";
+        clientLogger.warn("Formation verdict refused", {
+          event: "store.formation.save_refused",
+          habitId: verdict.habitId,
+          reason,
+        });
+        if (reason === "busy") {
+          showToast("Couldn't save verdict", BUSY_TOAST_SUB);
+          return;
+        }
+        showToast(
+          "Couldn't move habit back to practice",
+          `You already have ${MAX_ACTIVE_HABITS} active habits. Archive or induct one to free a slot.`,
+        );
+      },
       onSuccess: (saved) => {
-        if (!saved) {
+        if (!saved || "ok" in saved) {
           return;
         }
         setFormationVerdicts((current) => [
@@ -202,7 +234,7 @@ export function useHabitsSlice(
         context: { habitId: verdict.habitId },
       },
     });
-  }, []);
+  }, [showToast]);
 
   return useMemo(
     () => ({

@@ -115,3 +115,43 @@ user-visible message (via the existing Toast) when the server refuses the create
 
 - **WHEN** the server returns a success result for an optimistic add
 - **THEN** the optimistic entry is replaced by the persisted habit and no Toast error is shown
+
+### Requirement: The cap holds under simultaneous requests
+
+The cap check and the write SHALL run in one database transaction behind a per-user,
+transaction-scoped advisory lock, so concurrent creates (or a create racing a reactivation) for
+the same user are serialised. Other users SHALL NOT be blocked.
+
+#### Scenario: Simultaneous creates take only the free slots
+
+- **GIVEN** a user with two active habits
+- **WHEN** four create requests for that user arrive at the same moment
+- **THEN** exactly one succeeds and the others are refused with reason `cap`
+- **AND** the user ends with exactly three active habits
+
+#### Scenario: Independent users do not share a cap
+
+- **GIVEN** one user at the cap
+- **WHEN** a different user creates a habit
+- **THEN** the create succeeds
+
+### Requirement: Reactivating an inducted habit respects the cap
+
+Saving a `keep_practicing` verdict for a non-archived habit whose current verdict is `formed`
+reactivates it, and SHALL be refused with `{ ok: false, reason: "cap" }` when the user already
+has three active habits. `POST /api/v1/reflection/formation-verdicts` SHALL surface the refusal
+as HTTP 409, and the optimistic store SHALL roll back the verdict and show a Toast. Repeating a
+`formed` verdict or re-archiving an archived habit SHALL NOT free additional slots. The app has
+no permanent-delete flow; "delete" archives, and no data is purged to enforce the cap.
+
+#### Scenario: Restore at the cap is refused
+
+- **GIVEN** a user with three active habits and one inducted habit
+- **WHEN** the inducted habit is re-reviewed as "keep practicing"
+- **THEN** the verdict stays `formed` and the request is refused with reason `cap`
+
+#### Scenario: Restore below the cap succeeds
+
+- **GIVEN** a user with fewer than three active habits and one inducted habit
+- **WHEN** the inducted habit is re-reviewed as "keep practicing"
+- **THEN** the verdict is saved and the habit counts as active again
