@@ -24,9 +24,10 @@ import { petAdoptSchema, type PetAdoptInput } from "../contracts";
 import { didEvolve } from "../model/evolution";
 import { randomSeed } from "../model/genome";
 import { MAX_ALIVE_PETS } from "../model/pet-view";
-import { feedVitals, initialVitals, satietyCapacity, simulatePet, tuningFor } from "../model/simulation";
+import { simulateLife } from "../model/care";
+import { feedVitals, initialVitals, satietyCapacity, tuningFor } from "../model/simulation";
 import { countEarnedFoodToday, countFeedsUsedToday } from "./food.repository";
-import { persistDeathIfNeeded, toPet, vitalsFromRow, type DbClient, type PetRow } from "./pet-mapper";
+import { careFromRow, persistDeathIfNeeded, toPet, vitalsFromRow, type DbClient, type PetRow } from "./pet-mapper";
 
 /** The maximum number of *alive* pets a user may keep at once (re-exported from
  * the engine so the cap is defined in exactly one place). */
@@ -111,6 +112,7 @@ export async function adoptPet(userId: string, input: PetAdoptInput, now: number
       bornAt: new Date(now),
       lastFedAt: new Date(now),
       lastSimAt: new Date(now),
+      careSimAt: new Date(now),
       isAlive: true,
     },
   })) as PetRow;
@@ -150,7 +152,7 @@ export async function feedPet(
     return { ok: false, reason: "dead", pet: toPet(resolved) };
   }
 
-  const vitals = simulatePet(vitalsFromRow(resolved), tuningFor(resolved.temperament), now);
+  const vitals = simulateLife(vitalsFromRow(resolved), careFromRow(resolved), tuningFor(resolved.temperament), now);
 
   const used = await countFeedsUsedToday(userId, dateKey, db);
   const earned = await countEarnedFoodToday(userId, dateKey, db);

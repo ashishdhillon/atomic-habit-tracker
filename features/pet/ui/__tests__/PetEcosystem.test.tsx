@@ -364,6 +364,48 @@ describe("PetEcosystem world", () => {
     expect(screen.queryByRole("heading", { name: "Metal World" })).toBeNull();
   });
 
+  it("keeps flights scenery-only until a supply flight is earned", async () => {
+    // Given no habit done today and full supplies
+    const flyWorld = vi.fn(async () => {});
+    renderEcosystem(testStoreContext({ pets: [makePet()], habits: [], flyWorld }));
+    expect((await screen.findByTestId("flight-hint")).textContent).toMatch(/scenery only/);
+
+    // When the user flies, the scenery changes but no supplies are requested
+    fireEvent.click(screen.getByRole("button", { name: /^fly$/i }));
+    expect(flyWorld).not.toHaveBeenCalled();
+  });
+
+  it("asks for a supply flight once a habit is done today, and offers care actions", async () => {
+    // Given a habit completed today
+    const flyWorld = vi.fn(async () => {});
+    const carePet = vi.fn(async () => {});
+    const care = { thirst: 40, energy: 50, fun: 50, social: 50, bladder: 50, love: 50, hygiene: 50 };
+    renderEcosystem(
+      testStoreContext({ pets: [makePet({ care, careSimAt: new Date().toISOString() })], habits: [completedHabit("h1")], flyWorld, carePet }),
+    );
+    expect((await screen.findByTestId("flight-hint")).textContent).toMatch(/Supply flight ready/);
+
+    // When the user flies, the server is asked for fresh supplies
+    fireEvent.click(screen.getByRole("button", { name: /^fly$/i }));
+    expect(flyWorld).toHaveBeenCalledTimes(1);
+
+    // And a care action reaches the store
+    fireEvent.click(screen.getByRole("button", { name: /^Drink Pip, 3 left today$/ }));
+    expect(carePet).toHaveBeenCalledWith("pet_1", "drink");
+    expect(screen.getByText(/reset at midnight/)).toBeTruthy();
+  });
+
+  it("says the daily supply flight is used up", async () => {
+    renderEcosystem(
+      testStoreContext({
+        pets: [makePet()],
+        habits: [completedHabit("h1")],
+        petCareToday: { pool: { water: 6, soap: 3, toys: 4 }, flightsUsed: 1, habitsDone: 1, usage: {} },
+      }),
+    );
+    expect((await screen.findByTestId("flight-hint")).textContent).toMatch(/flight is used/);
+  });
+
   it("keeps a walking pet's feet on the terrain between destinations", async () => {
     // Given one living pet in the default meadow world
     const store = testStoreContext({ pets: [makePet()] });

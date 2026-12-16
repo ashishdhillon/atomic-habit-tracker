@@ -28,6 +28,10 @@ describe("store snapshot composition", () => {
       petFeedLog: {
         groupBy: vi.fn(async () => [{ dateKey: "2030-01-01", _sum: { amount: 2 } }]),
       },
+      // Pet care: one spent water and one drink for each candidate day.
+      worldDay: { findFirst: vi.fn(async () => ({ slot: 0, water: 5, soap: 3, toys: 4 })) },
+      petCareLog: { groupBy: vi.fn(async () => [{ petId: "pet_1", action: "drink", _count: { _all: 1 } }]) },
+      habitCheckIn: { count: vi.fn(async () => 1) },
       todo: {
         // An older done todo exists, so the page can offer "Load older".
         findFirst: vi.fn(async () => ({ id: "todo_old" })),
@@ -89,8 +93,13 @@ describe("store snapshot composition", () => {
       // Feeds per day, for the browser to pick its own day.
       petFeedsUsedByDay: { "2030-01-01": 2 },
     });
-    // One query covers the three days the browser's "today" could be.
-    expect(db.petFeedLog.groupBy).toHaveBeenCalledTimes(1);
+    const careSnapshot = await getStoreSnapshot("user_1", "2030-01-01", db as never);
+    // Care status for each candidate day, so the browser can pick its own.
+    const careDays = Object.values(careSnapshot.petCareByDay ?? {});
+    expect(careDays).toHaveLength(3);
+    expect(careDays[0]).toEqual({ pool: { water: 5, soap: 3, toys: 4 }, flightsUsed: 0, habitsDone: 1, usage: { pet_1: { drink: 1 } } });
+    // One query per snapshot covers the three days the browser's "today" could be.
+    expect(db.petFeedLog.groupBy).toHaveBeenCalledTimes(2);
     expect(db.petFeedLog.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { userId: "user_1", dateKey: { in: [expect.any(String), expect.any(String), expect.any(String)] } },

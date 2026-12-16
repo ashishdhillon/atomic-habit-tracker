@@ -1,8 +1,8 @@
 "use server";
 
 /**
- * Pet server actions: adopt, feed, bury and release pets for the signed-in
- * user. Each validates its input with the pet contracts, logs the event,
+ * Pet server actions: adopt, feed, care for, bury and release pets, and fly for the signed-in
+ * to a new world, for the signed-in user. Each validates its input with the pet contracts, logs the event,
  * writes through the pet repositories and refreshes the `/pet` page.
  */
 
@@ -13,8 +13,19 @@ import { logger, redactUserId } from "@/lib/logger";
 import { userDayKey } from "@/lib/server/user-day";
 import type { PetDraft } from "@/lib/types";
 
-import { petAdoptSchema, petBurySchema, petDeleteSchema, petFeedSchema } from "./contracts";
-import { adoptPet, buryPet, deletePet, feedPet, type AdoptResult, type FeedResult } from "./server";
+import { petAdoptSchema, petBurySchema, petCareSchema, petDeleteSchema, petFeedSchema } from "./contracts";
+import {
+  adoptPet,
+  buryPet,
+  carePet,
+  deletePet,
+  feedPet,
+  flyWorld,
+  type AdoptResult,
+  type CareResult,
+  type FeedResult,
+  type FlightResult,
+} from "./server";
 
 const log = logger.child({ module: "actions.pets" });
 
@@ -77,4 +88,31 @@ export async function deletePetAction(petId: string): Promise<boolean> {
 
   revalidatePath("/pet");
   return deleted;
+}
+
+/**
+ * Do a care action (drink, rest, ...) for a pet on the browser's day. Limits,
+ * supplies and idempotency are enforced by the repository; the reason code
+ * survives to the browser (thrown messages are stripped in production).
+ */
+export async function carePetAction(petId: string, action: string, requestId: string, dateKey?: string): Promise<CareResult> {
+  const userId = await requireUserId();
+  const input = petCareSchema.parse({ petId, action, requestId });
+  log.info("Caring for pet", { event: "pet.cared", userId: redactUserId(userId), petId: input.petId, action: input.action });
+
+  const result = await carePet(userId, input.petId, input.action, input.requestId, userDayKey(dateKey), Date.now());
+
+  revalidatePath("/pet");
+  return result;
+}
+
+/** Ask for today's supply flight; refused flights are scenery only. */
+export async function flyWorldAction(dateKey?: string): Promise<FlightResult> {
+  const userId = await requireUserId();
+  log.info("Flying to a new world", { event: "pet.flew", userId: redactUserId(userId) });
+
+  const result = await flyWorld(userId, userDayKey(dateKey));
+
+  revalidatePath("/pet");
+  return result;
 }

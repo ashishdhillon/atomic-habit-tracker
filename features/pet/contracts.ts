@@ -8,6 +8,7 @@
 
 import { z } from "zod";
 
+import { CARE_ACTION_IDS } from "./model/care";
 import { TEMPERAMENTS } from "./model/genome";
 
 /** The allowed temperament ids, derived from the engine registry so they can't drift. */
@@ -35,7 +36,15 @@ export const petDeleteSchema = z.object({
   petId: z.string().min(1),
 });
 
+/** A care action for a pet. `requestId` makes retries idempotent. */
+export const petCareSchema = z.object({
+  petId: z.string().min(1),
+  action: z.enum(CARE_ACTION_IDS),
+  requestId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
+});
+
 export type PetAdoptInput = z.infer<typeof petAdoptSchema>;
 export type PetFeedInput = z.infer<typeof petFeedSchema>;
 export type PetBuryInput = z.infer<typeof petBurySchema>;
 export type PetDeleteInput = z.infer<typeof petDeleteSchema>;
+export type PetCareInput = z.infer<typeof petCareSchema>;

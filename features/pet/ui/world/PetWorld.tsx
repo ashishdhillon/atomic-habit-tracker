@@ -4,12 +4,15 @@ import { m, useReducedMotion } from "framer-motion";
 import { Plane, Shuffle } from "lucide-react";
 import { useMemo, useState, type CSSProperties } from "react";
 
+import { useStoreContext } from "@/components/StoreProvider";
 import { Button } from "@/components/ui";
+import { todayKey } from "@/lib/helpers";
 
 import {
   WORLD_HEIGHT,
   WORLD_THEMES,
   WORLD_WIDTH,
+  flightEligibility,
   generateWorld,
   groundYAt,
   mulberry32,
@@ -35,9 +38,10 @@ const pct = (value: number, total: number) => `${(value / total) * 100}%`;
  * The "Fly" button takes the whole party to a brand-new world — either a
  * chosen theme or a surprise one — by simply picking a fresh seed.
  *
- * The world lives in component state only (it is scenery, not user data), so
- * flying never touches the server. The first world uses a fixed seed so every
- * visit starts somewhere familiar.
+ * The scenery lives in component state only. Supplies do not: once a day an
+ * earned flight (a habit done today, or most supplies spent) asks the server
+ * for a fresh pool; every other flight is scenery only. The first world uses a
+ * fixed seed so every visit starts somewhere familiar.
  */
 export function PetWorld({ pets }: { pets: readonly PetView[] }) {
   const reduceMotion = useReducedMotion();
@@ -45,12 +49,30 @@ export function PetWorld({ pets }: { pets: readonly PetView[] }) {
   const world = useMemo(() => generateWorld(place.seed, place.theme), [place]);
   const eco = useEcosystem(world, pets, reduceMotion);
   const petsById = useMemo(() => new Map(pets.map((p) => [p.id, p])), [pets]);
+  const store = useStoreContext();
+  const today = todayKey();
+  // Habits finished this session count straight away (the snapshot may be older).
+  const habitsDone = Math.max(
+    store.petCareToday.habitsDone,
+    store.habits.filter((h) => {
+      const entry = h.history[today];
+      return typeof entry === "object" && entry !== null ? entry.done : Boolean(entry);
+    }).length,
+  );
+  const eligibility = flightEligibility({ ...store.petCareToday, habitsDone });
 
   /** Fly to a new world: a specific theme, or a random different one. */
   const fly = (theme?: WorldThemeId) => {
     const seed = randomSeed();
     setPlace({ seed, theme: theme ?? nextRandomTheme(place.theme, mulberry32(seed)) });
+    if (eligibility.eligible) void store.flyWorld();
   };
+
+  const flightHint = eligibility.eligible
+    ? "Supply flight ready: your next flight brings fresh supplies."
+    : eligibility.reason === "used"
+      ? "Today's supply flight is used; flights are scenery only until midnight."
+      : "Flights are scenery only. Complete a habit or use most supplies to earn a supply flight.";
 
   const gradientId = `pet-world-sky-${world.seed}`;
 
@@ -62,6 +84,9 @@ export function PetWorld({ pets }: { pets: readonly PetView[] }) {
             {world.theme.name}
           </h2>
           <p className={styles.blurb}>{world.theme.blurb}</p>
+          <p className={styles.blurb} data-testid="flight-hint">
+            {flightHint}
+          </p>
         </div>
         <Button icon={<Plane />} onClick={() => fly()}>
           Fly
@@ -171,7 +196,7 @@ export function PetWorld({ pets }: { pets: readonly PetView[] }) {
         })}
       </m.div>
 
-      <PetStatusPanel eco={eco} />
+      <PetStatusPanel eco={eco} pets={petsById} status={store.petCareToday} onCare={(petId, action) => void store.carePet(petId, action)} />
     </section>
   );
 }

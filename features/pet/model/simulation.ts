@@ -111,8 +111,10 @@ export function initialVitals(now: number): PetVitals {
  *   2. Only *after* satiety is empty does starvation begin draining health.
  *   3. If health would cross zero, we pin death to the exact moment it did and
  *      freeze the pet there (no zombie state, no further change).
+ *
+ * `neglectDrainPerDay` (default 0) adds the care-neglect health drain.
  */
-export function simulatePet(vitals: PetVitals, tuning: SimTuning, now: number): PetVitals {
+export function simulatePet(vitals: PetVitals, tuning: SimTuning, now: number, neglectDrainPerDay = 0): PetVitals {
   // Dead pets are frozen forever, and we never run time backwards (clock skew).
   if (!vitals.isAlive || now <= vitals.lastSimAt) {
     return vitals;
@@ -121,42 +123,51 @@ export function simulatePet(vitals: PetVitals, tuning: SimTuning, now: number): 
   const elapsedDays = (now - vitals.lastSimAt) / DAY_MS;
   const decayRate = SATIETY_DECAY_PER_DAY * tuning.metabolism;
   const drainRate = HEALTH_DRAIN_PER_DAY / tuning.resilience;
+  // Neglected care needs (see care.ts) drain health even when fed, and pause regen.
+  const neglect = Math.max(0, neglectDrainPerDay);
 
   // Days of food left before satiety reaches zero.
   const timeToEmptyDays = decayRate > 0 ? vitals.satiety / decayRate : Infinity;
+  const die = (daysToDeath: number): PetVitals => {
+    const diedAt = vitals.lastSimAt + daysToDeath * DAY_MS;
+    return { ...vitals, satiety: 0, health: 0, isAlive: false, diedAt, lastSimAt: diedAt };
+  };
 
   if (elapsedDays <= timeToEmptyDays) {
-    // Still fed for the whole interval: satiety drops, health gently recovers.
+    // Still fed for the whole interval: satiety drops, health gently recovers
+    // (or, while a care need is neglected, slowly drains instead).
+    const healthChange = neglect > 0 ? -neglect * elapsedDays : HEALTH_REGEN_PER_DAY * elapsedDays;
+    if (vitals.health + healthChange <= 0) {
+      return die(vitals.health / neglect);
+    }
     return {
       ...vitals,
       satiety: clamp(vitals.satiety - decayRate * elapsedDays, 0, MAX_SATIETY),
-      health: clamp(vitals.health + HEALTH_REGEN_PER_DAY * elapsedDays, 0, MAX_HEALTH),
+      health: clamp(vitals.health + healthChange, 0, MAX_HEALTH),
       lastSimAt: now,
     };
   }
 
+  // Health when the belly ran empty (neglect may already have cost some).
+  const healthAtEmpty = neglect > 0 ? vitals.health - neglect * timeToEmptyDays : vitals.health;
+  if (healthAtEmpty <= 0) {
+    return die(vitals.health / neglect);
+  }
+
   // Past the point of emptiness: the pet has been starving for `starvingDays`.
   const starvingDays = elapsedDays - timeToEmptyDays;
-  const healthLoss = drainRate * starvingDays;
+  const totalDrain = drainRate + neglect;
+  const healthLoss = totalDrain * starvingDays;
 
-  if (vitals.health - healthLoss <= 0) {
+  if (healthAtEmpty - healthLoss <= 0) {
     // Death: compute the precise moment health crossed zero and freeze there.
-    const daysToDeath = timeToEmptyDays + (drainRate > 0 ? vitals.health / drainRate : Infinity);
-    const diedAt = vitals.lastSimAt + daysToDeath * DAY_MS;
-    return {
-      ...vitals,
-      satiety: 0,
-      health: 0,
-      isAlive: false,
-      diedAt,
-      lastSimAt: diedAt,
-    };
+    return die(timeToEmptyDays + (totalDrain > 0 ? healthAtEmpty / totalDrain : Infinity));
   }
 
   return {
     ...vitals,
     satiety: 0,
-    health: clamp(vitals.health - healthLoss, 0, MAX_HEALTH),
+    health: clamp(healthAtEmpty - healthLoss, 0, MAX_HEALTH),
     lastSimAt: now,
   };
 }

@@ -7,12 +7,16 @@ import "server-only";
  */
 
 import { db as defaultDb } from "@/lib/db/client";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { logger } from "@/lib/logger";
 import type { Pet } from "@/lib/types";
 
-import { simulatePet, tuningFor, type PetVitals } from "../model/simulation";
+import { normalizeCare, simulateLife, type CareState } from "../model/care";
+import { tuningFor, type PetVitals } from "../model/simulation";
 
 export type DbClient = typeof defaultDb;
+/** A Prisma client or the transaction client handed to `$transaction(fn)`. */
+export type Tx = Prisma.TransactionClient;
 
 /** The shape of a raw Prisma `Pet` row (the fields we read). */
 export type PetRow = {
@@ -28,6 +32,9 @@ export type PetRow = {
   lastSimAt: Date;
   isAlive: boolean;
   diedAt: Date | null;
+  /** Care needs JSON (null before the first care action). */
+  care?: unknown;
+  careSimAt?: Date;
 };
 
 const log = logger.child({ module: "repo.pets" });
@@ -47,7 +54,13 @@ export function toPet(row: PetRow): Pet {
     lastSimAt: row.lastSimAt.toISOString(),
     isAlive: row.isAlive,
     diedAt: row.diedAt ? row.diedAt.toISOString() : null,
+    ...(row.careSimAt ? { care: normalizeCare(row.care), careSimAt: row.careSimAt.toISOString() } : {}),
   };
+}
+
+/** The pet's care state, or undefined for rows read without care columns. */
+export function careFromRow(row: PetRow): CareState | undefined {
+  return row.careSimAt ? { values: normalizeCare(row.care), simAt: row.careSimAt.getTime() } : undefined;
 }
 
 /** Build the simulation's `PetVitals` from a database row (dates -> epoch ms). */
@@ -68,11 +81,11 @@ export function vitalsFromRow(row: PetRow): PetVitals {
  * and return the updated row. Alive pets are returned unchanged at their stored
  * checkpoint so the client can keep simulating from the same anchor.
  */
-export async function persistDeathIfNeeded(row: PetRow, now: number, db: DbClient): Promise<PetRow> {
+export async function persistDeathIfNeeded(row: PetRow, now: number, db: Tx): Promise<PetRow> {
   if (!row.isAlive) {
     return row;
   }
-  const simulated = simulatePet(vitalsFromRow(row), tuningFor(row.temperament), now);
+  const simulated = simulateLife(vitalsFromRow(row), careFromRow(row), tuningFor(row.temperament), now);
   if (simulated.isAlive) {
     return row;
   }

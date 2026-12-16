@@ -49,6 +49,8 @@ model User {
   formationVerdicts FormationVerdict[]
   pets              Pet[]
   petFeedLogs       PetFeedLog[]
+  petCareLogs       PetCareLog[]
+  worldDays         WorldDay[]
   todos             Todo[]
   todoDoneSummaries TodoDoneSummary[]
 }
@@ -285,11 +287,16 @@ model Pet {
   lastSimAt   DateTime  @default(now())
   isAlive     Boolean   @default(true)
   diedAt      DateTime?
+  // Care needs (thirst, energy, fun, social, bladder, love, hygiene) exact at
+  // careSimAt; null = all at their starting value. See features/pet/model/care.ts.
+  care        Json?
+  careSimAt   DateTime  @default(now())
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   feedLogs PetFeedLog[]
+  careLogs PetCareLog[]
 
   @@index([userId, isAlive])
 }
@@ -310,6 +317,42 @@ model PetFeedLog {
 
   @@index([userId, dateKey])
   @@index([petId, dateKey])
+}
+
+// One row per care action (drink, rest, ...). Counting rows per pet, action
+// and dayKey enforces the daily allowance; requestId makes retries idempotent.
+model PetCareLog {
+  id        String   @id @default(cuid())
+  userId    String
+  petId     String
+  dayKey    String
+  action    String
+  requestId String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pet  Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, requestId])
+  @@index([userId, dayKey])
+}
+
+// A world's finite supplies for one user day. Slot 0 is the day's first world;
+// each earned supply flight adds the next slot with a fresh pool. The highest
+// slot is the current world. Unique slots stop a second refill on the same day.
+model WorldDay {
+  id        String   @id @default(cuid())
+  userId    String
+  dayKey    String
+  slot      Int
+  water     Int
+  soap      Int
+  toys      Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dayKey, slot])
 }
 
 // A personal todo (one-off task or recurring chore). Recurring series are stored

@@ -106,6 +106,12 @@ export interface StoreState {
   feedPet: (petId: string, amount: number) => Promise<void>;
   buryPet: (petId: string) => Promise<void>;
   deletePet: (petId: string) => Promise<void>;
+  /** Today's world supplies and per-pet care allowances. */
+  petCareToday: PetCareDay;
+  /** Do a care action (drink, rest, ...) for a pet, spending allowance and supplies. */
+  carePet: (petId: string, action: string) => Promise<void>;
+  /** Ask for today's supply flight; the scenery changes either way. */
+  flyWorld: () => Promise<void>;
   /** The user's todos (open, plus recently done). */
   todos: Todo[];
   /**
@@ -207,6 +213,21 @@ export interface Pet {
   lastSimAt: string;
   isAlive: boolean;
   diedAt: string | null;
+  /** Care needs (thirst, energy, ...) exact at `careSimAt`; may be below 0 while neglected. */
+  care?: Record<string, number>;
+  careSimAt?: string;
+}
+
+/**
+ * Pet care for one user day: the current world's supplies, supply flights
+ * taken, habits completed (one unlocks a supply flight) and each pet's uses of
+ * each care action (petId -> action -> count).
+ */
+export interface PetCareDay {
+  pool: { water: number; soap: number; toys: number };
+  flightsUsed: number;
+  habitsDone: number;
+  usage: Record<string, Record<string, number>>;
 }
 
 /** Draft used when adopting a new pet (the user picks a name + temperament). */
@@ -295,6 +316,8 @@ export interface StoreSnapshot {
    * each day the user's "today" could be. The browser reads its own day.
    */
   petFeedsUsedByDay?: Record<string, number>;
+  /** Pet care status for each day the user's "today" could be (like `petFeedsUsedByDay`). */
+  petCareByDay?: Record<string, PetCareDay>;
   /** Open todos plus todos completed in the last 30 days. Optional so older backups still parse. */
   todos?: Todo[];
   /**

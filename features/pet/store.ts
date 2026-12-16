@@ -15,15 +15,21 @@ import { optimistic, type ShowToast } from "@/lib/store/optimistic";
 import type { Pet, PetDraft, StoreSnapshot, StoreState } from "@/lib/types";
 
 import { adoptPetAction, buryPetAction, deletePetAction, feedPetAction } from "./actions";
+import { usePetCare } from "./care-store";
+import { careStateOf, simulateLife } from "./model/care";
 import { MAX_ALIVE_PETS } from "./model/pet-view";
-import { feedVitals, simulatePet, tuningFor } from "./model/simulation";
+import { feedVitals, tuningFor } from "./model/simulation";
 
-export type PetSlice = Pick<StoreState, "pets" | "petFeedsUsedToday" | "adoptPet" | "feedPet" | "buryPet" | "deletePet">;
+export type PetSlice = Pick<
+  StoreState,
+  "pets" | "petFeedsUsedToday" | "adoptPet" | "feedPet" | "buryPet" | "deletePet" | "petCareToday" | "carePet" | "flyWorld"
+>;
 
-export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsedByDay">, showToast: ShowToast): PetSlice {
+export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsedByDay" | "petCareByDay">, showToast: ShowToast): PetSlice {
   const [pets, setPets] = useState<Pet[]>(snapshot.pets ?? []);
   // Feeds already spent on the browser's own day, the same day feeding is checked against.
   const [petFeedsUsedToday, setPetFeedsUsedToday] = useState<number>(() => snapshot.petFeedsUsedByDay?.[todayKey()] ?? 0);
+  const { petCareToday, carePet, flyWorld } = usePetCare(snapshot, setPets, showToast);
 
   /**
    * Optimistically remove a pet from the grid, restoring it when the server
@@ -113,7 +119,7 @@ export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsed
               // here would make a hungry pet's bar jump to full and then snap back
               // once the server's true value arrives. Simulating first keeps the
               // optimistic bar in step with the authoritative result.
-              const live = simulatePet(
+              const live = simulateLife(
                 {
                   satiety: pet.satiety,
                   health: pet.health,
@@ -123,6 +129,7 @@ export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsed
                   isAlive: pet.isAlive,
                   diedAt: pet.diedAt ? Date.parse(pet.diedAt) : null,
                 },
+                careStateOf(pet),
                 tuningFor(pet.temperament),
                 nowMs,
               );
@@ -216,7 +223,7 @@ export function usePetSlice(snapshot: Pick<StoreSnapshot, "pets" | "petFeedsUsed
   );
 
   return useMemo(
-    () => ({ pets, petFeedsUsedToday, adoptPet, feedPet, buryPet, deletePet }),
-    [pets, petFeedsUsedToday, adoptPet, feedPet, buryPet, deletePet],
+    () => ({ pets, petFeedsUsedToday, adoptPet, feedPet, buryPet, deletePet, petCareToday, carePet, flyWorld }),
+    [pets, petFeedsUsedToday, adoptPet, feedPet, buryPet, deletePet, petCareToday, carePet, flyWorld],
   );
 }

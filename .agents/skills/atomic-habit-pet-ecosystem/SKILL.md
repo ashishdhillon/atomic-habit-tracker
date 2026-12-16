@@ -88,11 +88,21 @@ Thresholds use **ratios** (`satiety/MAX_SATIETY`), so changing `MAX_SATIETY` is 
 - **`buryPet`** removes a pet **only after it has died** ("Lay to rest" in the graveyard). **`deletePet`** removes **any** pet, alive or dead ("Release" button on living cards, confirm-gated in `PetCard`).
 - `persistDeathIfNeeded` makes death permanent on read.
 
+## 7a. Care, supplies and flights (`model/care.ts`, `server/care.repository.ts`, `care-store.ts`)
+
+- Seven care needs (thirst, energy, fun, social, bladder, love, hygiene) decay per day (`CARE_DECAY_PER_DAY`); hunger stays Fullness and uses Feed. `NEED_GUIDANCE` explains all 8.
+- `CARE_ACTIONS`: drink/clean/play spend 1 water/soap/toy from the current world; rest/potty/talk/cuddle are free. Per-pet daily limits: 3 each, talk/cuddle 5. Refused when the need is ≥ `CARE_FULL_AT` (95).
+- `WORLD_POOL = { water: 6, soap: 3, toys: 4 }` per day. One **supply flight** a day (`flightEligibility`: a habit done today, or ≥ 80 % of supplies spent) adds a fresh pool; every other flight is scenery only.
+- Neglect: a need under `NEGLECT_THRESHOLD` (20) drains `NEGLECT_DRAIN_PER_DAY` health per neglected need (÷ resilience) via `simulateLife`; death stays permanent. Always use `simulateLife` (not bare `simulatePet`) where a pet has care.
+- `carePet` / `flyWorld` return reason codes (`limit`, `depleted`, `full`, `duplicate`, `stale_day`, `dead`, `not_found`; flights `used`, `not_earned`, `stale_day`) and run behind a per-user advisory lock with a unique `requestId`. The day is the browser's (`userDayKey`); a day earlier than one already used is `stale_day`.
+- Snapshot: `petCareByDay` for each `possibleUserDays()`; the store picks `todayKey()` as `petCareToday`.
+
 ## 8. Tests
 
 - Engine units: `features/pet/model/__tests__/` — `genome`, `sprite`, `evolution`, `simulation`, `mood`, `food`, `age`.
 - Repository integration (mock Prisma): `features/pet/server/__tests__/pets.repository.test.ts` — alive cap, monthly limit, food sources, clamping, evolution, death, bury, delete. Set `process.env.DATABASE_URL` in `beforeEach` (repo calls `validateDatabaseUrl()`).
-- Store slice: `features/pet/__tests__/store.test.ts`.
+- Store slice: `features/pet/__tests__/store.test.ts`, `care-store.test.ts`.
+- Care: `model/__tests__/care.test.ts`, `server/__tests__/care.repository.test.ts`, `ui/world/__tests__/PetCareNeeds.test.tsx`.
 - Component: `features/pet/ui/__tests__/PetEcosystem.test.tsx` (food display, feed, adopt, age/feeds, release, journalling food) and `AdoptPanel.test.tsx`.
 - E2E: `e2e/pet-adoption.spec.ts` (helpers in `e2e/pet-helpers.ts`) — complete habit → adopt → feed → release (needs Playwright + DB).
 

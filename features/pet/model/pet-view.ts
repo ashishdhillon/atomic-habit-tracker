@@ -12,10 +12,10 @@ import {
 } from "./evolution";
 import { generateSprite, type Sprite } from "./sprite";
 import { deriveMood, type Mood, type MoodContext } from "./mood";
+import { advanceCare, simulateLife, type CareState, type CareValues } from "./care";
 import {
   healthRatio,
   satietyRatio,
-  simulatePet,
   tuningFor,
   type PetVitals,
 } from "./simulation";
@@ -43,6 +43,8 @@ export interface PetRecord {
   totalFeeds: number;
   /** Time-varying vital signs advanced by the simulation. */
   vitals: PetVitals;
+  /** Persisted care needs, exact at `care.simAt`. Omitted = no neglect tracking. */
+  care?: CareState;
 }
 
 /**
@@ -67,6 +69,8 @@ export interface PetView {
   satietyRatio: number;
   /** Health as a 0..1 bar ratio. */
   healthRatio: number;
+  /** Care needs decayed to `now` (may be below 0; see `displayCare`). */
+  care: CareValues | null;
   /** How long the pet has been alive, in milliseconds (now - bornAt). */
   ageMs: number;
 }
@@ -78,7 +82,9 @@ export interface PetView {
  * identically from the same stored record.
  */
 export function buildPetView(record: PetRecord, ctx: MoodContext): PetView {
-  const vitals = simulatePet(record.vitals, tuningFor(record.genome.temperament), ctx.now);
+  const vitals = simulateLife(record.vitals, record.care, tuningFor(record.genome.temperament), ctx.now);
+  // Care freezes at death, like the other vitals.
+  const careAt = vitals.isAlive ? ctx.now : (vitals.diedAt ?? ctx.now);
   const stage = stageForFeeds(record.totalFeeds);
   const sprite = generateSprite(record.genome, stage);
   const mood = deriveMood(vitals, ctx);
@@ -96,6 +102,7 @@ export function buildPetView(record: PetRecord, ctx: MoodContext): PetView {
     mood,
     satietyRatio: satietyRatio(vitals.satiety),
     healthRatio: healthRatio(vitals.health),
+    care: record.care ? advanceCare(record.care.values, record.care.simAt, careAt) : null,
     ageMs: Math.max(0, ctx.now - vitals.bornAt),
   };
 }

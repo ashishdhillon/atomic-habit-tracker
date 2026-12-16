@@ -48,6 +48,8 @@ vi.mock("@/features/pet/actions", () => ({
   buryPetAction: vi.fn(),
   deletePetAction: vi.fn(),
   feedPetAction: vi.fn(),
+  carePetAction: vi.fn(),
+  flyWorldAction: vi.fn(),
 }));
 
 const DAY_MS = 86_400_000;

@@ -33,6 +33,7 @@ export const defaultSnapshot: StoreSnapshot = {
   },
   pets: [],
   petFeedsUsedByDay: {},
+  petCareByDay: {},
   todos: [],
   olderTodoIdentityCounts: {},
 };

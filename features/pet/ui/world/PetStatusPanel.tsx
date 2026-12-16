@@ -1,16 +1,39 @@
-import { NEEDS, type EcosystemState } from "../..";
+import type { PetCareDay } from "@/lib/types";
+
+import { WORLD_RESOURCES, type CareActionId, type EcosystemState, type PetView } from "../..";
+import care from "./PetCare.module.css";
+import { PetCareNeeds } from "./PetCareNeeds";
 import styles from "./PetWorld.module.css";
 
-// World hunger mirrors the companion's Fullness (100 = full), so label it that way.
-const needLabel = (need: string) => (need === "hunger" ? "fullness" : need);
-
 /**
- * Sims-style readout under the world: each pet's traits, life ambition,
- * current activity and need bars, plus a feed of recent world events.
+ * Sims-style readout under the world: today's supplies, each pet's traits,
+ * life ambition, current activity and real care needs (with actions), plus a
+ * feed of recent world events.
  */
-export function PetStatusPanel({ eco }: { eco: EcosystemState }) {
+export function PetStatusPanel({
+  eco,
+  pets,
+  status,
+  onCare,
+}: {
+  eco: EcosystemState;
+  pets: ReadonlyMap<string, PetView>;
+  status: PetCareDay;
+  onCare: (petId: string, action: CareActionId) => void;
+}) {
   return (
     <div className={styles.status}>
+      <div className={care.supplies} aria-label="Today's world supplies">
+        <dl>
+          {WORLD_RESOURCES.map((resource) => (
+            <div key={resource}>
+              <dt>{resource}</dt>
+              <dd>{status.pool[resource]}</dd>
+            </div>
+          ))}
+        </dl>
+        <span className={care.reset}>Allowances and supplies reset at midnight (your local day).</span>
+      </div>
       {eco.agents.map((agent) => (
         <article key={agent.id} className={styles.statusCard} aria-label={`${agent.name} status`}>
           <header className={styles.statusHeader}>
@@ -26,16 +49,9 @@ export function PetStatusPanel({ eco }: { eco: EcosystemState }) {
             Ambition: {agent.personality.ambition.label} ({agent.personality.ambition.goal}){" "}
             {agent.ambitionProgress}/{agent.personality.ambition.target}
           </p>
-          <dl className={styles.needs}>
-            {NEEDS.map((need) => (
-              <div key={need} className={styles.need}>
-                <dt>{needLabel(need)}</dt>
-                <dd>
-                  <meter aria-label={needLabel(need)} min={0} max={100} low={30} high={70} optimum={100} value={Math.round(agent.needs[need])} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {pets.get(agent.id) ? (
+            <PetCareNeeds pet={pets.get(agent.id)!} fullness={agent.needs.hunger} status={status} onCare={onCare} />
+          ) : null}
         </article>
       ))}
       {eco.log.length > 0 ? (

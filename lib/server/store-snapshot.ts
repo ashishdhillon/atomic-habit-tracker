@@ -10,7 +10,7 @@ import "server-only";
  */
 
 import { listFormationVerdicts, listHabits } from "@/features/habits/server";
-import { countFeedsUsedByDay, listPets } from "@/features/pet/server";
+import { countFeedsUsedByDay, getCareStatusByDay, listPets } from "@/features/pet/server";
 import { db as defaultDb } from "@/lib/db/client";
 import { validateDatabaseUrl } from "@/lib/db/config";
 import { todayKey } from "@/lib/helpers";
@@ -53,7 +53,7 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
   const now = Date.now();
   const petsDateKey = todayKey();
 
-  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedByDay, todos, olderTodoIdentityCounts, olderDoneTodos, doneMonths, cleanupPending] = await Promise.all([
+  const [habits, journal, identity, weeklyReview, weeklyReviews, completedLessons, formationVerdicts, preferences, pets, petFeedsUsedByDay, petCareByDay, todos, olderTodoIdentityCounts, olderDoneTodos, doneMonths, cleanupPending] = await Promise.all([
     listHabits(userId, db),
     listJournalEntries(userId, db),
     getIdentity(userId, db),
@@ -65,6 +65,8 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     listPets(userId, now, db),
     // Feeds for every day the browser's "today" could be; the browser picks its own.
     countFeedsUsedByDay(userId, possibleUserDays(), db),
+    // Care allowances and world supplies for the same candidate days.
+    getCareStatusByDay(userId, possibleUserDays(), db),
     // Open todos plus those completed in the last 30 days.
     listTodos(userId, petsDateKey, db),
     // Done todos older than that window, only as per-identity counts.
@@ -87,6 +89,7 @@ export async function getStoreSnapshot(userId: string, weekStartKey: string, db:
     preferences,
     pets,
     petFeedsUsedByDay,
+    petCareByDay,
     todos,
     olderTodoIdentityCounts,
     todoHistoryStart: doneHistoryStart(petsDateKey),

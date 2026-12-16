@@ -67,3 +67,10 @@ to be **written only, not applied**. Implementation starts after #81 merges, on 
 - New tables + migration (high risk, needs approval). Mitigation: additive only.
 - More death pressure could feel punishing → slow drain, clear warnings, one-day grace.
 - Client/server drift of needs → client clamps to server value on every snapshot.
+
+## Implementation notes
+
+- `WorldDay` keeps one row per `(userId, dayKey, slot)`. Slot 0 is the first world of the day; an earned flight writes slot 1. The highest slot is the current world, and `flightsUsed = slot`.
+- A granted flight **adds** a fresh `WORLD_POOL` to what is left (it does not replace it), so a flight earned by a habit is never a loss. Only one per day (`DAILY_SUPPLY_FLIGHTS`).
+- Care values are stored unclamped down to `CARE_FLOOR`, so the time each need became neglected follows from `care` + `careSimAt`; `simulateLife` splits the interval there and adds the neglect drain per piece. Existing pets get `careSimAt = now()` from the migration default, so no neglect is counted retroactively.
+- Writes take `pg_advisory_xact_lock(hashtext('pet-care:' || userId))`; `PetCareLog(userId, requestId)` is unique, so retries are no-ops.

@@ -7,7 +7,7 @@ import { todayKey } from "@/lib/helpers";
 import { useNow } from "@/lib/hooks/useNow";
 import type { CheckIn, Pet } from "@/lib/types";
 
-import { buildPetView, earnedFoodFrom, MAX_ALIVE_PETS, reviewFoodDayKey, type PetRecord, type PetView, type TemperamentId } from "..";
+import { buildPetView, careStateOf, earnedFoodFrom, MAX_ALIVE_PETS, reviewFoodDayKey, type PetRecord, type PetView, type TemperamentId } from "..";
 
 /**
  * Convert a serialised store `Pet` (ISO-string timestamps) into the engine's
@@ -29,6 +29,7 @@ function toRecord(pet: Pet): PetRecord {
       isAlive: pet.isAlive,
       diedAt: pet.diedAt ? Date.parse(pet.diedAt) : null,
     },
+    care: careStateOf(pet),
   };
 }
 
