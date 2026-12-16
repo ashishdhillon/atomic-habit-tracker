@@ -62,12 +62,14 @@ export function TodosView() {
         title="Todos"
         subtitle="Small tasks that move your habits and identity forward."
       />
-      <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title) => createTodo({ title })} />
-      {!canAdd ? (
-        <p className={styles.capNote} role="status">
-          You have {MAX_OPEN_TODOS} open todos. Finish or delete one to add more.
-        </p>
-      ) : null}
+      <div className={styles.compose}>
+        <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title) => createTodo({ title })} />
+        {!canAdd ? (
+          <p className={styles.capNote} role="status">
+            You have {MAX_OPEN_TODOS} open todos. Finish or delete one to add more.
+          </p>
+        ) : null}
+      </div>
 
       {/* With only old history left, keep the tabs so "Load older" stays reachable. */}
       {todos.length === 0 && !hasMoreDoneTodos ? (

@@ -403,3 +403,99 @@ describe("TodosView tabs", () => {
     });
   });
 });
+
+/**
+ * Layout grouping: the quick-add form, its error/Retry rows and the cap note
+ * share one group that comes before (never inside) the empty card or tabs, so
+ * the page spacing sits between them and the form controls stay associated.
+ */
+describe("TodosView quick-add grouping", () => {
+  afterEach(() => cleanup());
+
+  /** The group holding the quick-add form. */
+  function composeGroup() {
+    const form = screen.getByRole("textbox", { name: "New todo title" }).closest("form")!;
+    return form.parentElement as HTMLElement;
+  }
+
+  it("puts the quick-add group before the empty-state card", () => {
+    // Given / When: no todos
+    renderView({ todos: [] });
+
+    // Then: the card follows the group and is not inside it
+    const group = composeGroup();
+    const card = screen.getByRole("heading", { name: "No todos yet" });
+    expect(group.contains(card)).toBe(false);
+    expect(group.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the quick-add group before the tabs when todos exist", () => {
+    // Given / When: one todo
+    renderView({ todos: [testTodo({ title: "Stretch" })] });
+
+    // Then: the tab list follows the group
+    const group = composeGroup();
+    const tabs = screen.getByRole("tablist", { name: "Todo views" });
+    expect(group.contains(tabs)).toBe(false);
+    expect(group.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the cap note in the group, after the form and before the tabs", () => {
+    // Given / When: the open-todo cap is reached
+    const todos = Array.from({ length: 50 }, (_, index) => testTodo({ id: `t${index}`, title: `Task ${index}` }));
+    renderView({ todos });
+
+    // Then: the note sits with the form, above the results
+    const group = composeGroup();
+    const note = screen.getByRole("status");
+    expect(group.contains(note)).toBe(true);
+    expect(note.closest("form")).toBeNull();
+    expect(note.compareDocumentPosition(screen.getByRole("tablist")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no cap note while adding is allowed", () => {
+    // Given / When: under the cap
+    renderView({ todos: [] });
+
+    // Then: no cap note is rendered
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps a long too-long-title error inside the form, linked to the field", () => {
+    // Given: the page with an empty box
+    renderView({ todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+
+    // When: a title far over the limit is typed
+    fireEvent.change(box, { target: { value: "x".repeat(400) } });
+
+    // Then: the error shows in the form, the field is flagged and still focusable
+    const alert = screen.getByRole("alert");
+    expect(alert.closest("form")).toBe(box.closest("form"));
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    box.focus();
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("keeps long failed titles and Retry inside the form, above the card", async () => {
+    // Given: a slow first save that will fail
+    let finish: (ok: boolean) => void = () => {};
+    const createTodo = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    renderView({ createTodo, todos: [] });
+    const box = screen.getByRole("textbox", { name: "New todo title" }) as HTMLInputElement;
+    const longTitle = "A very long todo title ".repeat(4).trim();
+    fireEvent.change(box, { target: { value: longTitle } });
+    fireEvent.submit(box.closest("form")!);
+
+    // When: the next title is typed and the first save fails
+    fireEvent.change(box, { target: { value: "Next" } });
+    await act(async () => finish(false));
+
+    // Then: the Retry row is in the form and the card still follows the group
+    const failed = screen.getByRole("list", { name: "Todos not saved" });
+    expect(failed.closest("form")).toBe(box.closest("form"));
+    expect(within(failed).getByText(new RegExp(longTitle))).toBeTruthy();
+    const card = screen.getByRole("heading", { name: "No todos yet" });
+    expect(composeGroup().compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
