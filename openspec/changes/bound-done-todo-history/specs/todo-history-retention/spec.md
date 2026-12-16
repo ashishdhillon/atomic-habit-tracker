@@ -3,7 +3,7 @@
 ### Requirement: Done todo detail rows are bounded by a retention cutoff
 
 The system SHALL keep full done-todo rows only for todos completed on or after
-`today - RETENTION_DAYS`, and SHALL compact older done todos into per-user monthly summaries,
+`today - 90 days`, and SHALL compact older done todos into per-user monthly summaries,
 so that primary storage, not only UI rows, is bounded.
 
 #### Scenario: Exact cutoff
@@ -22,6 +22,10 @@ so that primary storage, not only UI rows, is bounded.
 #### Scenario: Older history shown as summaries
 - **WHEN** Load older reaches the cutoff
 - **THEN** `hasMore` is false and monthly summary counts are shown instead
+
+#### Scenario: Notice before cleanup
+- **WHEN** a user has done todos older than the cutoff that are not yet compacted
+- **THEN** Done shows a notice that they will be condensed, with a link to download a backup
 
 ### Requirement: Compaction preserves live data and totals
 

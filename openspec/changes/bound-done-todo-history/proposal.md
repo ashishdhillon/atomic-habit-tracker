@@ -6,8 +6,10 @@ per user, with `TodoHabit` link rows on top. "Load older" (`listDoneTodos`, 30-d
 window) only limits what the UI renders; it does not limit what Postgres stores. Primary
 storage per user grows without bound.
 
-**Status: proposal only, waiting for product approval.** Nothing in this change deletes data,
-adds a migration or runs a job until the policy below is approved (issue #69).
+**Status: approved (issue #69).** Option B with a **90-day** window of detailed done rows,
+an in-app notice pointing at the backup before the first cleanup, and an additive
+`TodoDoneSummary` migration. The migration is written but **not applied**; a human applies it
+after review, then runs `npm run todos:history -- compact --yes`.
 
 ## Options compared
 

@@ -45,7 +45,11 @@ the very last page; a stale cursor then returns fewer rows / `hasMore: false`, n
 - Acceptance check: seed 3 years of daily recurring history, run compaction, assert detail row
   count ≤ window rows and summary row count = series × months beyond cutoff.
 
-## Risks / open questions for product
-1. Retention length (365 days proposed; 90/180 possible).
-2. Is losing titles/notes of old one-off todos acceptable (summaries keep counts only)?
-3. Should users get an in-app notice/export prompt before first compaction?
+## Decisions (approved in issue #69)
+1. Retention: `DONE_RETENTION_DAYS = 90` (`features/todos/model/done-retention.ts`).
+2. Old titles/notes are dropped. One-off todos share the `one-off` series per month; recurring
+   todos group as `repeat:<title>`. Summaries keep counts, identity counts and habit counts.
+3. Notice: while rows await cleanup, Done shows a note linking to the backup in Settings.
+   The backup export does not include summary rows.
+4. Trigger: a manual CLI (`npm run todos:history`, read-only report by default;
+   `compact --yes` to run). It is never run on requests.
