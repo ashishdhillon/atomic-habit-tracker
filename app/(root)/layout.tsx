@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { AppearanceSync } from "@/components/AppearanceSync";
 import { Nav } from "@/components/Nav";
 import { OnboardingGate } from "@/components/OnboardingGate";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import { PageTransition } from "@/components/motion/PageTransition";
+import { NotificationActionFocus, NotificationInbox } from "@/features/notifications/ui";
 import { StoreProvider } from "@/components/StoreProvider";
 import { Toast } from "@/components/Toast";
 import { requireCurrentUser } from "@/lib/auth/session";
@@ -53,6 +54,10 @@ export default async function RootGroupLayout({ children }: { children: ReactNod
           </main>
           <OnboardingGate />
           <Toast />
+          <NotificationInbox />
+          <Suspense fallback={null}>
+            <NotificationActionFocus />
+          </Suspense>
         </div>
       </MotionProvider>
     </StoreProvider>

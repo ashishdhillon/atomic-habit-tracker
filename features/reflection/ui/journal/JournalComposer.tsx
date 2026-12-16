@@ -100,6 +100,7 @@ export function JournalComposer({ mode, initial = EMPTY_DRAFT, onSave, onCancel,
       <Field label="Title">
         <Input
           ref={titleRef}
+          data-notify-action={mode === "new" ? "write-entry" : undefined}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="What happened today?"

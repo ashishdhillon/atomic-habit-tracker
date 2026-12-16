@@ -86,7 +86,11 @@ export function PetEcosystem() {
           ) : null}
 
           {/* The living companions roam a procedurally generated world. */}
-          {alive.length > 0 ? <PetWorld pets={alive} /> : null}
+          {alive.length > 0 ? (
+            <div data-notify-action="visit" tabIndex={-1}>
+              <PetWorld pets={alive} />
+            </div>
+          ) : null}
 
           {alive.length > 0 ? (
             <section aria-labelledby="pet-companions-title" className={styles.section}>

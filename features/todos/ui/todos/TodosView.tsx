@@ -57,7 +57,7 @@ export function TodosView() {
 
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-notify-action="view-due" tabIndex={-1}>
       <PageHeader
         title="Todos"
         subtitle="Small tasks that move your habits and identity forward."

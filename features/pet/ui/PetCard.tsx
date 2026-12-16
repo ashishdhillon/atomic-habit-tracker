@@ -158,6 +158,8 @@ export function PetCard({ view, availableFood, onFeed, onBury, onDelete }: PetCa
           disabled={maxFeed <= 0}
           aria-describedby={blocker ? hintId : undefined}
           onClick={() => onFeed(feedAmount)}
+          data-notify-action="feed"
+          data-notify-ref={view.id}
         >
           Feed
         </Button>

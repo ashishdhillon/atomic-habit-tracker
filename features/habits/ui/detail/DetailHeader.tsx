@@ -44,6 +44,7 @@ export function DetailHeader({
         variant={doneToday ? "secondary" : "primary"}
         icon={doneToday ? <Check {...ICON} /> : undefined}
         onClick={onToggleDone}
+        data-notify-action="check-in"
       >
         {doneToday ? "Done today · tap to unmark" : "Mark done"}
       </Button>

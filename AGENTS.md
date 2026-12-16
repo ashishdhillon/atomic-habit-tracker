@@ -30,7 +30,7 @@ npm run db:setup             # local Postgres on port 55432, dev user dev@atomic
 
 ## Non-obvious rules (enforced or easy to get wrong)
 
-- **Feature slices (ADR-0001):** business code lives in `features/<name>/` (`habits`, `stacks`, `reflection`, `settings`, `pet`, `todos`). Import another feature only via `@/features/<name>`, `/actions`, `/server`, `/store`, `/contracts` or `/ui` (ESLint error otherwise). `model/` stays free of React, Prisma and I/O.
+- **Feature slices (ADR-0001):** business code lives in `features/<name>/` (`habits`, `stacks`, `reflection`, `settings`, `pet`, `todos`, `notifications`). Import another feature only via `@/features/<name>`, `/actions`, `/server`, `/store`, `/contracts` or `/ui` (ESLint error otherwise). `model/` stays free of React, Prisma and I/O.
 - **Never re-export `contracts.ts` from a feature `index.ts`** — it drags Zod into every client bundle.
 - **Data flow:** Postgres via Prisma repositories → `getStoreSnapshot()` in `app/(root)/layout.tsx` → client store (`lib/store/`) is an optimistic in-memory cache around server actions, not persistence. `localStorage` holds UI mirrors only (`atomicly:theme`, `atomicly:accent`).
 - **Animation:** import `m` (never `motion`) from `framer-motion`; honour reduced motion.
