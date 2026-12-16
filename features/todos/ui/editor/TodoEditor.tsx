@@ -29,6 +29,14 @@ export interface TodoEditorProps {
   todo?: Todo | null;
   /** Called when the dialog should close (saved, cancelled or Escape). */
   onClose: () => void;
+  /** Start from this form instead of the todo's values (reopened after a failed save). */
+  initialForm?: TodoFormState;
+  /**
+   * Called with the user's form when a save that already closed the dialog is
+   * refused or fails, so the edit can be reopened and retried. Without it the
+   * dialog stays open until the server answers.
+   */
+  onSaveFailed?: (form: TodoFormState) => void;
 }
 
 /** Why saving is blocked by a cap right now, as a sentence, or null. */
@@ -53,11 +61,13 @@ function capMessage(todos: Todo[], todo: Todo | null | undefined, form: TodoForm
  * habits and identities it supports. Problems are explained next to the
  * field, and Save stays disabled until everything is valid.
  */
-export function TodoEditor({ todo, onClose }: TodoEditorProps) {
+export function TodoEditor({ todo, onClose, initialForm, onSaveFailed }: TodoEditorProps) {
   const { habits, todos, createTodo, updateTodo } = useStoreContext();
-  const [form, setForm] = useState<TodoFormState>(() => (todo ? todoToForm(todo) : emptyTodoForm()));
+  const [form, setForm] = useState<TodoFormState>(() => initialForm ?? (todo ? todoToForm(todo) : emptyTodoForm()));
   const [titleTouched, setTitleTouched] = useState(Boolean(todo));
   const [saving, setSaving] = useState(false);
+  // One id for every Save of a new todo in this dialog, so a retry never adds it twice.
+  const [requestId] = useState(() => crypto.randomUUID());
   const dialogRef = useFocusTrap<HTMLDivElement>(onClose);
   const titleId = useId();
   const today = todayKey();
@@ -72,9 +82,16 @@ export function TodoEditor({ todo, onClose }: TodoEditorProps) {
     event.preventDefault();
     setTitleTouched(true);
     if (invalid || blockedBy || saving) return;
-    setSaving(true);
     const draft = formToDraft(form, today, todo ?? undefined);
-    const saved = todo ? await updateTodo(todo.id, draft) : await createTodo(draft);
+    const save = todo ? updateTodo(todo.id, draft) : createTodo({ ...draft, requestId });
+    if (onSaveFailed) {
+      // The change is already on screen; a slow server must not hold the dialog open.
+      onClose();
+      if (!(await save)) onSaveFailed(form);
+      return;
+    }
+    setSaving(true);
+    const saved = await save;
     setSaving(false);
     if (saved) onClose();
   };

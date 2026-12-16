@@ -201,6 +201,7 @@ export function testStoreContext(patch: Partial<StoreState> = {}): StoreState {
     buryPet: async () => {},
     deletePet: async () => {},
     todos: snapshot.todos ?? [],
+    todoSaving: {},
     olderTodoIdentityCounts: {},
     todoHistoryStart: null,
     hasMoreDoneTodos: false,

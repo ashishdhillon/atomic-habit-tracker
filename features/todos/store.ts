@@ -47,6 +47,7 @@ import { useTodoPlacement } from "./store-placement";
 export type TodosSlice = Pick<
   StoreState,
   | "todos"
+  | "todoSaving"
   | "olderTodoIdentityCounts"
   | "todoHistoryStart"
   | "hasMoreDoneTodos"
@@ -140,7 +141,7 @@ export function useTodosSlice(
    */
   // Last server-saved positions while a drag is saving; shared so a failed delete restores the saved place.
   const savedPositions = useRef(new Map<string, number>());
-  const { change: changeTodo, remove: removeTodo, hold: holdTodo } = useTodoChanges({
+  const { change: changeTodo, remove: removeTodo, hold: holdTodo, saving: todoSaving } = useTodoChanges({
     todosRef,
     setTodos,
     showToast,
@@ -163,7 +164,8 @@ export function useTodosSlice(
           clientLogger.info("Creating todo", { event: "store.todo.create", recurring: draft.recurrence != null });
           return () => setTodos((current) => current.filter((todo) => todo.id !== tempId));
         },
-        action: () => createTodoAction(draft),
+        // The same request id on every retry of this draft lets the server spot a repeat.
+        action: () => createTodoAction({ ...draft, requestId: draft.requestId ?? crypto.randomUUID() }),
         isRefused: (answer) => !answer.ok,
         onRefused: refused(toast, "store.todo.create_refused"),
         onSuccess: (answer) => {
@@ -263,6 +265,7 @@ export function useTodosSlice(
   return useMemo(
     () => ({
       todos,
+      todoSaving,
       olderTodoIdentityCounts,
       todoHistoryStart,
       hasMoreDoneTodos,
@@ -280,6 +283,7 @@ export function useTodosSlice(
     }),
     [
       todos,
+      todoSaving,
       olderTodoIdentityCounts,
       todoHistoryStart,
       hasMoreDoneTodos,

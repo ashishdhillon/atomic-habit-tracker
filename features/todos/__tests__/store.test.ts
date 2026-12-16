@@ -180,7 +180,7 @@ describe("todos store slice", () => {
 
       // Then: only the one-off reached the server
       expect(createTodoAction).toHaveBeenCalledTimes(1);
-      expect(createTodoAction).toHaveBeenCalledWith({ title: "Call mum" });
+      expect(createTodoAction).toHaveBeenCalledWith({ title: "Call mum", requestId: expect.any(String) });
     });
   });
 

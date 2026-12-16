@@ -98,6 +98,11 @@ export const todoCreateSchema = z
     recurrence: todoRecurrenceSchema.nullable().default(null),
     habitIds: habitIdListSchema.default([]),
     identities: identityListSchema.default([]),
+    // Client-chosen id (a UUID) that makes a retried create return the first attempt's todo.
+    requestId: z
+      .string()
+      .regex(/^[A-Za-z0-9-]{16,64}$/)
+      .optional(),
   })
   .superRefine(refineRecurrenceNeedsDueDate);
 

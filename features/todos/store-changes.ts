@@ -22,7 +22,7 @@
  * order (positions belong to the placement queue in store-placement).
  */
 
-import { useCallback, useMemo, useRef, type MutableRefObject } from "react";
+import { useCallback, useMemo, useRef, useState, type MutableRefObject } from "react";
 
 import { clientLogger } from "@/lib/logger-client";
 import { optimistic, type ShowToast } from "@/lib/store/optimistic";
@@ -32,6 +32,28 @@ import { copyTodoFields, reconcileTodos, reinsertTodo, type TodoField } from "./
 import { todoRefusalMessage } from "./model/todo-refusals";
 
 type Refusal = { ok: false; reason: string };
+
+/** A save shows "Saving…" on its todo once it has taken this long (fast saves never flicker). */
+export const SAVING_NOTICE_MS = 600;
+/**
+ * After this long the todo shows "Still saving…" and a toast explains that the
+ * change stays on screen until the server answers (up to `SAVE_GIVE_UP_MS`). Nothing is undone or re-sent
+ * at that point: the late answer is reconciled like any other (kept on
+ * success, undone with a "Couldn't …" toast on failure).
+ */
+export const SAVE_SLOW_MS = 8_000;
+export const SAVE_SLOW_TITLE = "Still saving todo";
+export const SAVE_SLOW_MESSAGE = "The server is slow. Your change stays on screen until it is confirmed.";
+/**
+ * A save with no answer after this long (a stalled connection) is given up:
+ * the change is undone with a "Couldn't save todo" toast and later changes to
+ * the todo are sent again. A late success is still shown; a late failure is ignored.
+ */
+export const SAVE_GIVE_UP_MS = 60_000;
+export const SAVE_GIVE_UP_MESSAGE = "Couldn't confirm the change. Try again, or reload to see what was saved.";
+
+/** A todo whose change is waiting for the server: "saving", or "slow" past `SAVE_SLOW_MS`. */
+export type TodoSaving = "saving" | "slow";
 type ChangeResult = { ok: true; todo: Todo; next?: Todo | null; removedNextId?: string | null } | Refusal;
 
 /** One change that is shown on screen but not yet confirmed by the server. */
@@ -60,6 +82,22 @@ export function useTodoChanges(options: {
   const queues = useRef(new Map<string, Promise<unknown>>());
   const confirmed = useRef(new Map<string, Todo>());
   const pending = useRef(new Map<string, PendingChange[]>());
+  // Per todo id: whether a slow save is shown on screen ("Saving…" / "Still saving…").
+  // Saves past `SAVE_SLOW_MS` right now: the slow toast shows once per slow spell, not per change.
+  const slowCount = useRef(0);
+  const [saving, setSaving] = useState<Readonly<Record<string, TodoSaving>>>({});
+  const markSaving = useCallback((id: string, value: TodoSaving | null, onlyIfIdle = false) => {
+    setSaving((current) => {
+      if (value === null) {
+        if (!(id in current)) return current;
+        const rest = { ...current };
+        delete rest[id];
+        return rest;
+      }
+      if (current[id] === value || (onlyIfIdle && current[id])) return current;
+      return { ...current, [id]: value };
+    });
+  }, []);
 
   /**
    * Take `fields` (plus every field a still-waiting change owns) from `base`,
@@ -143,6 +181,49 @@ export function useTodoChanges(options: {
       const later = held ? (pending.current.get(id) ?? []) : [];
       pending.current.set(id, held ? [item, ...later] : [...(pending.current.get(id) ?? []), item]);
 
+      /** Show the server's saved version of this change's fields. */
+      const adopt = (answer: Extract<ChangeResult, { ok: true }>) => {
+        // Only what this change was about is taken from the server's answer.
+        const saved = copyTodoFields(confirmed.current.get(id) ?? answer.todo, answer.todo, [...fields, "updatedAt"]);
+        if (pending.current.has(id)) confirmed.current.set(id, saved);
+        setTodos((list) => {
+          const row = list.find((todo) => todo.id === id);
+          const merged = row ? withPending(id, row, saved, [...fields, "updatedAt"]) : saved;
+          return reconcileTodos(list, id, merged, answer);
+        });
+      };
+
+      const noticeTimer = setTimeout(() => markSaving(id, "saving", true), SAVING_NOTICE_MS);
+      let slow = false;
+      const slowTimer = setTimeout(() => {
+        slow = true;
+        markSaving(id, "slow");
+        clientLogger.warn("Todo save is slow", { event: `${log.event}_slow`, todoId: id });
+        if ((slowCount.current += 1) === 1) showToast(SAVE_SLOW_TITLE, SAVE_SLOW_MESSAGE);
+      }, SAVE_SLOW_MS);
+      // Counted from when the call is sent, not while it waits its turn.
+      const send = () => {
+        const call = action();
+        return new Promise<R>((resolve, reject) => {
+          let gaveUp = false;
+          const timer = setTimeout(() => {
+            gaveUp = true;
+            clientLogger.warn("Todo save gave up", { event: `${log.event}_gave_up`, todoId: id });
+            reject(new Error(SAVE_GIVE_UP_MESSAGE));
+          }, SAVE_GIVE_UP_MS);
+          call.then(
+            (answer) => {
+              clearTimeout(timer);
+              if (!gaveUp) resolve(answer);
+              else if (answer.ok) adopt(answer);
+            },
+            (error: unknown) => {
+              clearTimeout(timer);
+              if (!gaveUp) reject(error);
+            },
+          );
+        });
+      };
       const result = await optimistic<R>({
         apply: () => {
           const shown = (todo: Todo) => later.reduce((next, entry) => entry.change(next), change(todo));
@@ -154,27 +235,25 @@ export function useTodoChanges(options: {
             setTodos((list) => list.map((todo) => (todo.id === id ? withPending(id, todo, base, fields) : todo)));
           };
         },
-        action: () => (held ? action() : enqueue(id, action)),
+        action: () => (held ? send() : enqueue(id, send)),
         isRefused: (answer) => !answer.ok,
         onRefused: refused(log.toast, `${log.event}_refused`),
         onSuccess: (answer) => {
           if (!answer.ok) return;
-          // Only what this change was about is taken from the server's answer.
-          const saved = copyTodoFields(confirmed.current.get(id) ?? answer.todo, answer.todo, [...fields, "updatedAt"]);
           forget(id, item);
-          if (pending.current.has(id)) confirmed.current.set(id, saved);
-          setTodos((list) => {
-            const row = list.find((todo) => todo.id === id);
-            const merged = row ? withPending(id, row, saved, [...fields, "updatedAt"]) : saved;
-            return reconcileTodos(list, id, merged, answer);
-          });
+          adopt(answer);
         },
         failure: { log: `${log.info} failed`, event: `${log.event}_failed`, context: { todoId: id }, toast: log.toast },
         showToast,
+      }).finally(() => {
+        clearTimeout(noticeTimer);
+        clearTimeout(slowTimer);
+        if (slow) slowCount.current -= 1;
+        if (!pending.current.has(id)) markSaving(id, null);
       });
       return result?.ok === true;
     },
-    [asSaved, enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
+    [asSaved, enqueue, forget, markSaving, refused, setTodos, showToast, todosRef, withPending],
   );
 
   /** Remove a todo instantly; put it back in the same place if the server refuses. */
@@ -213,5 +292,5 @@ export function useTodoChanges(options: {
     [asSaved, enqueue, forget, refused, setTodos, showToast, todosRef, withPending],
   );
 
-  return useMemo(() => ({ change, remove, hold }), [change, remove, hold]);
+  return useMemo(() => ({ change, remove, hold, saving }), [change, remove, hold, saving]);
 }

@@ -162,7 +162,7 @@ export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRo
         } & Partial<FakeTodoRow>;
         const row = todoRow({
           ...rest,
-          id: `created_${nextId++}`,
+          id: rest.id ?? `created_${nextId++}`,
           recurrence: plainRecurrence(recurrence),
           habits: links?.create ?? [],
         });

@@ -74,7 +74,7 @@ export function DayPicker({ day, onClose }: DayPickerProps) {
           label={`New todo for ${dayName}`}
           placeholder="New todo for this day..."
           disabled={!canAddOpen(todos)}
-          onAdd={(title) => createTodo({ title, dueDate: day })}
+          onAdd={(title, requestId) => createTodo({ title, dueDate: day, requestId })}
           autoFocus
         />
         {open.length > 0 ? (

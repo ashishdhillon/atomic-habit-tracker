@@ -103,6 +103,22 @@ describe("todo lifecycle", () => {
       expect(rowById(db, "d")?.completedOn).toBe(TODAY);
     });
 
+    it("treats a retried completion of a one-off todo as a no-op success", async () => {
+      // Given: a one-off todo whose first completion saved, though the browser never heard back
+      const db = createFakeDb({ todos: [todoRow({ id: "o" })] });
+      const first = await completeTodo(USER, "o", TODAY, db as never);
+      db.todo.update.mockClear();
+
+      // When: the user retries the completion on a later day
+      const retry = await completeTodo(USER, "o", "2030-01-10", db as never);
+
+      // Then: it succeeds with the same saved todo, writes nothing and keeps the first completion day
+      expect(retry).toEqual(first);
+      expect(db.todo.update).not.toHaveBeenCalled();
+      expect(db.todos).toHaveLength(1);
+      expect(rowById(db, "o")).toMatchObject({ status: "done", completedOn: TODAY });
+    });
+
     it("reports another user's todo as not found and changes nothing", async () => {
       // Given: someone else's todo
       const db = createFakeDb({ todos: [todoRow({ id: "theirs", userId: OTHER_USER })] });

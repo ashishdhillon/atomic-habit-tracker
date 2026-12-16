@@ -108,6 +108,8 @@ export interface StoreState {
   deletePet: (petId: string) => Promise<void>;
   /** The user's todos (open, plus recently done). */
   todos: Todo[];
+  /** Todos whose change is still waiting for the server, once it is slow enough to show ("Saving…" / "Still saving…"). */
+  todoSaving: Readonly<Record<string, "saving" | "slow">>;
   /**
    * Done todos NOT loaded in `todos`, counted per identity label. Starts as the
    * server's count of todos done before `todoHistoryStart`; each todo that
@@ -267,10 +269,15 @@ export interface TodoDraft {
   recurrence?: TodoRecurrence | null;
   habitIds?: string[];
   identities?: string[];
+  /**
+   * Client-chosen id for the new todo, so a retried create returns the todo the
+   * first attempt saved instead of adding a duplicate. The store fills it in.
+   */
+  requestId?: string;
 }
 
 /** An edit: only the fields sent are changed. Status changes go through move/complete/reopen. */
-export type TodoPatch = Partial<Omit<TodoDraft, "status">>;
+export type TodoPatch = Partial<Omit<TodoDraft, "status" | "requestId">>;
 
 /** A drag/drop or "Move to..." move: a new status, position, due date and/or week. */
 export interface TodoMove {
