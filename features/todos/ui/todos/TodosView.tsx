@@ -46,7 +46,7 @@ const TodoWeek = dynamic(() => import("../week/TodoWeek").then((mod) => mod.Todo
  * repeats, notes and links are set afterwards from the todo's Edit dialog.
  */
 export function TodosView() {
-  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, createTodo } = useStoreContext();
+  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, doneHistory, createTodo } = useStoreContext();
   const [editing, setEditing] = useState<Todo | null>(null);
   const today = useToday();
   const canAdd = canAddOpen(todos);
@@ -72,7 +72,7 @@ export function TodosView() {
       </div>
 
       {/* With only old history left, keep the tabs so "Load older" stays reachable. */}
-      {todos.length === 0 && !hasMoreDoneTodos ? (
+      {todos.length === 0 && !hasMoreDoneTodos && doneHistory.months.length === 0 ? (
         <Card>
           <EmptyState
             icon={<ListTodo strokeWidth={1.75} />}
@@ -95,6 +95,7 @@ export function TodosView() {
               habits={habits}
               onEdit={setEditing}
               olderDone={{ hasMore: hasMoreDoneTodos, loading: loadingOlderDoneTodos, onLoad: loadOlderDone }}
+              doneHistory={doneHistory}
             />
           </TabPanel>
           <TabPanel value="board" className={styles.panel}>

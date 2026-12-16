@@ -52,6 +52,7 @@ export type TodosSlice = Pick<
   | "hasMoreDoneTodos"
   | "loadingOlderDoneTodos"
   | "loadOlderDone"
+  | "doneHistory"
   | "createTodo"
   | "updateTodo"
   | "moveTodo"
@@ -70,15 +71,19 @@ const isRefusal = (result: { ok: boolean }): result is Refusal => !result.ok;
 /** Completing or reopening owns the status and the completion day only. */
 const STATUS_FIELDS: readonly TodoField[] = ["status", "completedOn"];
 
+const NO_DONE_HISTORY = { months: [], cleanupPending: false };
+
 let tempCounter = 0;
 
 export function useTodosSlice(
-  snapshot: Pick<StoreSnapshot, "todos" | "olderTodoIdentityCounts" | "todoHistoryStart" | "hasOlderDoneTodos">,
+  snapshot: Pick<StoreSnapshot, "todos" | "olderTodoIdentityCounts" | "todoHistoryStart" | "hasOlderDoneTodos" | "doneHistory">,
   showToast: ShowToast,
 ): TodosSlice {
   const [todos, setTodosState] = useState<Todo[]>(snapshot.todos ?? []);
   // Where the loaded done history starts (todos done earlier load on request).
   const [todoHistoryStart] = useState<string | null>(snapshot.todoHistoryStart ?? null);
+  // Summarised history older than the retention window (read-only).
+  const [doneHistory] = useState(snapshot.doneHistory ?? NO_DONE_HISTORY);
   // A synchronous mirror of `todos`, so cap checks and rollbacks always see
   // the latest list even when several changes happen before React re-renders.
   const todosRef = useRef<Todo[]>(todos);
@@ -263,6 +268,7 @@ export function useTodosSlice(
       hasMoreDoneTodos,
       loadingOlderDoneTodos,
       loadOlderDone,
+      doneHistory,
       createTodo,
       updateTodo,
       moveTodo,
@@ -279,6 +285,7 @@ export function useTodosSlice(
       hasMoreDoneTodos,
       loadingOlderDoneTodos,
       loadOlderDone,
+      doneHistory,
       createTodo,
       updateTodo,
       moveTodo,

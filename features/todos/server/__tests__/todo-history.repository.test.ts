@@ -39,6 +39,23 @@ describe("todo history repository", () => {
       );
     });
 
+    it("adds identity counts from summarised (compacted) todos, for the user only", async () => {
+      // Given: one old detail row, two of the user's summaries and another user's summary
+      const summary = { seriesKey: "one-off", title: null, count: 1, habitCounts: {} };
+      const db = createFakeDb({
+        todos: [todoRow({ status: "done", completedOn: "2030-02-01", identities: ["a runner"] })],
+        summaries: [
+          { ...summary, id: "s1", userId: USER, month: "2029-01", identityCounts: { "a runner": 3, "a reader": 1 } },
+          { ...summary, id: "s2", userId: USER, month: "2029-02", identityCounts: { "a runner": 2, broken: "x" } },
+          { ...summary, id: "s3", userId: OTHER_USER, month: "2029-01", identityCounts: { "a runner": 50 } },
+        ],
+      });
+      // When
+      const counts = await countOlderDoneTodosByIdentity(USER, TODAY, db as never);
+      // Then: detail rows and summaries add up; malformed values are ignored
+      expect(counts).toEqual({ "a runner": 6, "a reader": 1 });
+    });
+
     it("counts a todo once even when it repeats a label", async () => {
       // Given: an old todo listing the same identity twice
       const db = createFakeDb({
