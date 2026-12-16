@@ -4,8 +4,8 @@
 - Client-only needs: 8 needs in `ecosystem.ts`, ticked every 250 ms, reset on reload/flight.
 - Food economy: `food.ts` daily pool earned from habits/journals/todos (`earnedFoodFrom`).
 - Fly: `PetWorld.tsx` regenerates scenery client-side; nothing persisted.
-- #71 is aligning Fullness (persisted satiety) with the world Hunger meter. This design
-  treats Hunger as *derived from satiety* and does not touch feeding.
+- #71 / PR #81 makes world Hunger mirror persisted satiety (`syncHunger`, no hunger drain in
+  `stepEcosystem`). This design builds on that and does not touch feeding.
 
 ## Goals / Non-Goals
 
@@ -13,7 +13,7 @@ Goals: guidance per need; bounded, server-enforced care actions; finite daily re
 visible neglect; safe same-day flight; no farming. Non-goals (first release): points shop,
 pet-to-pet relationship persistence, owner relationship levels, multiplayer.
 
-## Decisions (proposed)
+## Decisions
 
 1. **Persist only "care needs"** (Thirst, Energy, Bladder, Hygiene, Fun, Social, Love) as
    0..100 values with `careUpdatedAt`, simulated on read at a **per-day** rate (like
@@ -45,9 +45,12 @@ pet-to-pet relationship persistence, owner relationship levels, multiplayer.
 7. **Guidance copy** lives in a pure `NEED_GUIDANCE` map in `model/care.ts` (shared by
    `HelpTip` and tests).
 
-## Open decisions (product review required)
+## Approved decisions (product sign-off 2026-12-16, PR #80 comment 7763078694)
 
-| # | Question | Proposed default |
+The proposed defaults below were approved as written. The additive migration is approved
+to be **written only, not applied**. Implementation starts after #81 merges, on top of it.
+
+| # | Question | Decision |
 |---|---|---|
 | 1 | First-release actions | Drink, Rest, Potty, Clean, Play, Talk, Cuddle |
 | 2 | Per-pet daily limit per action | 3 (Talk/Cuddle 5) |

@@ -7,9 +7,8 @@ are never saved and never affect the pet's real health, so neglect has no conseq
 "Fly" (`PetWorld.tsx`) regenerates a world for free. Players need meaningful, bounded care
 actions whose limits the server enforces. Issue #72.
 
-> **Status: planning only. Stop for product approval** on care limits, flight rules,
-> economy and neglect before any implementation. Every number below is a *proposed
-> default* listed in `design.md` → "Open decisions".
+> **Status: approved** (defaults in `design.md` → "Approved decisions"). Migration approved
+> to write, not apply. Implementation waits for #81 to merge.
 
 ## What Changes
 
@@ -42,10 +41,10 @@ actions whose limits the server enforces. Issue #72.
 ### Modified Capabilities
 <!-- None in openspec/specs/ (pet ecosystem has no spec yet). Feeding is unchanged. -->
 
-## Impact (if approved)
+## Impact
 
 - **High risk:** new Prisma models/migration (e.g. `PetCare`, `PetCareLog`, `WorldDay`) —
-  needs explicit human approval; not applied in this change.
+  approved to write only; never applied by the agent.
 - Model: `features/pet/model/care.ts` (pure decay/limits), small hooks into `simulation.ts`
   health drain and `mood.ts`.
 - Server: `features/pet/server/care.ts`, `features/pet/actions.ts` (`carePetAction`,

@@ -1,11 +1,12 @@
 # Implementation Tasks
 
-> Blocked until product approves `design.md` → "Open decisions" and a human approves the
-> Prisma migration (high risk). Coordinate with #71: do not change `feedPet`/food costs.
+> Approved 2026-12-16. Blocked on #81 merging: rebase on master, then implement on top of it.
+> Do not change `feedPet`/food costs. Write the migration only; never apply it.
 
 ## 0. Approval
-- [ ] 0.1 Product sign-off on caps, costs, flight criteria, neglect, first-release scope
-- [ ] 0.2 Human approval of additive migration (`PetCare` fields, `PetCareLog`, `WorldDay`)
+- [x] 0.1 Product sign-off on caps, costs, flight criteria, neglect, first-release scope
+- [x] 0.2 Human approval to write (not apply) additive migration (`Pet` care fields, `PetCareLog`, `WorldDay`)
+- [ ] 0.3 Wait for #81 to merge, rebase on master
 
 ## 1. Pure model
 - [ ] 1.1 `features/pet/model/care.ts`: `NEED_GUIDANCE`, care decay per day, limits, `applyCare`
