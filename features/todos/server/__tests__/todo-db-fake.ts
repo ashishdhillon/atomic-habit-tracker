@@ -36,7 +36,19 @@ export interface FakeHabitRow {
   archivedAt: Date | null;
 }
 
+export interface FakeSummaryRow {
+  id: string;
+  userId: string;
+  month: string;
+  seriesKey: string;
+  title: string | null;
+  count: number;
+  identityCounts: unknown;
+  habitCounts: unknown;
+}
+
 type Where = Record<string, unknown>;
+type SummaryKey = { userId_month_seriesKey: { userId: string; month: string; seriesKey: string } };
 
 /** Build a stored todo row with sensible defaults. */
 export function todoRow(patch: Partial<FakeTodoRow> = {}): FakeTodoRow {
@@ -113,13 +125,30 @@ function plainRecurrence(value: unknown): unknown {
   return null;
 }
 
-export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRow[] } = {}) {
+export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRow[]; summaries?: FakeSummaryRow[] } = {}) {
   const todos: FakeTodoRow[] = (seed.todos ?? []).map((row) => ({ ...row, habits: [...row.habits] }));
+  const summaries: FakeSummaryRow[] = (seed.summaries ?? []).map((row) => ({ ...row }));
+  const findSummary = ({ userId_month_seriesKey: key }: SummaryKey) =>
+    summaries.find((row) => row.userId === key.userId && row.month === key.month && row.seriesKey === key.seriesKey);
   const habits: FakeHabitRow[] = [...(seed.habits ?? [])];
   let nextId = 1;
 
   const db = {
     todos,
+    summaries,
+    todoDoneSummary: {
+      findMany: vi.fn(async ({ where }: { where: { userId: string } }) => summaries.filter((row) => row.userId === where.userId)),
+      findUnique: vi.fn(async ({ where }: { where: SummaryKey }) => findSummary(where) ?? null),
+      upsert: vi.fn(
+        async ({ where, create, update }: { where: SummaryKey; create: Omit<FakeSummaryRow, "id">; update: Partial<FakeSummaryRow> }) => {
+          const existing = findSummary(where);
+          if (existing) return Object.assign(existing, update);
+          const row = { id: `summary_${nextId++}`, ...create };
+          summaries.push(row);
+          return row;
+        },
+      ),
+    },
     todo: {
       findFirst: vi.fn(async ({ where }: { where: Where }) => todos.find((row) => matches(row, where)) ?? null),
       findMany: vi.fn(async ({ where, orderBy, take }: { where: Where; orderBy?: OrderBy; take?: number }) => {
@@ -167,7 +196,18 @@ export function createFakeDb(seed: { todos?: FakeTodoRow[]; habits?: FakeHabitRo
     },
     // The per-user advisory lock (a tagged-template raw query); a no-op here.
     $executeRaw: vi.fn<(...args: unknown[]) => Promise<number>>(async () => 0),
-    $transaction: vi.fn(async <T>(fn: (tx: unknown) => Promise<T>) => fn(db)),
+    // Like Postgres, a transaction that throws leaves todos and summaries unchanged.
+    $transaction: vi.fn(async <T>(fn: (tx: unknown) => Promise<T>) => {
+      const savedTodos = todos.map((row) => ({ ...row, habits: [...row.habits] }));
+      const savedSummaries = summaries.map((row) => ({ ...row }));
+      try {
+        return await fn(db);
+      } catch (error) {
+        todos.splice(0, todos.length, ...savedTodos);
+        summaries.splice(0, summaries.length, ...savedSummaries);
+        throw error;
+      }
+    }),
   };
   return db;
 }

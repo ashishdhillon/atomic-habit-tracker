@@ -7,7 +7,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useStoreContext } from "@/components/StoreProvider";
 import { Card, EmptyState, PageHeader, Skeleton, Tab, TabList, TabPanel, Tabs } from "@/components/ui";
 import { canAddOpen, MAX_OPEN_TODOS } from "@/features/todos";
-import { todayKey } from "@/lib/helpers";
 import { clientLogger } from "@/lib/logger-client";
 import type { Todo } from "@/lib/types";
 
@@ -16,6 +15,7 @@ import type { TodoFormState } from "../editor/todo-form";
 import { QuickAdd } from "./QuickAdd";
 import { TodoList } from "./TodoList";
 import styles from "./TodosView.module.css";
+import { useToday } from "./useToday";
 
 /** Shown while the Board/Week code downloads. */
 function ViewLoading() {
@@ -47,7 +47,7 @@ const TodoWeek = dynamic(() => import("../week/TodoWeek").then((mod) => mod.Todo
  * repeats, notes and links are set afterwards from the todo's Edit dialog.
  */
 export function TodosView() {
-  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, createTodo } = useStoreContext();
+  const { todos, habits, hasMoreDoneTodos, loadingOlderDoneTodos, loadOlderDone, doneHistory, createTodo } = useStoreContext();
   const [editing, setEditing] = useState<Todo | null>(null);
   // The form of an edit whose save failed after the dialog closed, reopened for a retry.
   const [retryForm, setRetryForm] = useState<TodoFormState | undefined>(undefined);
@@ -66,7 +66,7 @@ export function TodosView() {
     setRetryForm(form);
     setEditing(latest);
   }, []);
-  const today = todayKey();
+  const today = useToday();
   const canAdd = canAddOpen(todos);
 
   useEffect(() => {
@@ -80,15 +80,17 @@ export function TodosView() {
         title="Todos"
         subtitle="Small tasks that move your habits and identity forward."
       />
-      <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title, requestId) => createTodo({ title, requestId })} />
-      {!canAdd ? (
-        <p className={styles.capNote} role="status">
-          You have {MAX_OPEN_TODOS} open todos. Finish or delete one to add more.
-        </p>
-      ) : null}
+      <div className={styles.compose}>
+        <QuickAdd label="New todo title" disabled={!canAdd} onAdd={(title, requestId) => createTodo({ title, requestId })} />
+        {!canAdd ? (
+          <p className={styles.capNote} role="status">
+            You have {MAX_OPEN_TODOS} open todos. Finish or delete one to add more.
+          </p>
+        ) : null}
+      </div>
 
       {/* With only old history left, keep the tabs so "Load older" stays reachable. */}
-      {todos.length === 0 && !hasMoreDoneTodos ? (
+      {todos.length === 0 && !hasMoreDoneTodos && doneHistory.months.length === 0 ? (
         <Card>
           <EmptyState
             icon={<ListTodo strokeWidth={1.75} />}
@@ -111,6 +113,7 @@ export function TodosView() {
               habits={habits}
               onEdit={openEditor}
               olderDone={{ hasMore: hasMoreDoneTodos, loading: loadingOlderDoneTodos, onLoad: loadOlderDone }}
+              doneHistory={doneHistory}
             />
           </TabPanel>
           <TabPanel value="board" className={styles.panel}>

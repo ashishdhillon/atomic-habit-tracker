@@ -1,6 +1,9 @@
 import { NEEDS, type EcosystemState } from "../..";
 import styles from "./PetWorld.module.css";
 
+// World hunger mirrors the companion's Fullness (100 = full), so label it that way.
+const needLabel = (need: string) => (need === "hunger" ? "fullness" : need);
+
 /**
  * Sims-style readout under the world: each pet's traits, life ambition,
  * current activity and need bars, plus a feed of recent world events.
@@ -26,9 +29,9 @@ export function PetStatusPanel({ eco }: { eco: EcosystemState }) {
           <dl className={styles.needs}>
             {NEEDS.map((need) => (
               <div key={need} className={styles.need}>
-                <dt>{need}</dt>
+                <dt>{needLabel(need)}</dt>
                 <dd>
-                  <meter aria-label={need} min={0} max={100} low={30} high={70} optimum={100} value={Math.round(agent.needs[need])} />
+                  <meter aria-label={needLabel(need)} min={0} max={100} low={30} high={70} optimum={100} value={Math.round(agent.needs[need])} />
                 </dd>
               </div>
             ))}

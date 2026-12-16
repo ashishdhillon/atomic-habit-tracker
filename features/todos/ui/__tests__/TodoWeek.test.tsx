@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StoreContextProvider } from "@/components/StoreProvider";
 import { testStoreContext, testTodo } from "@/lib/test/fixtures";
@@ -20,11 +20,11 @@ import { TodoWeek } from "../week/TodoWeek";
 const TODAY = "2030-01-09";
 const MONDAY = "2030-01-07";
 
-function renderWeek(todos: Todo[], store: Partial<StoreState> = {}) {
+function renderWeek(todos: Todo[], store: Partial<StoreState> = {}, today = TODAY) {
   const context = testStoreContext({ todos, ...store });
   render(
     <StoreContextProvider value={context}>
-      <TodoWeek todos={todos} today={TODAY} habits={[]} onEdit={vi.fn()} />
+      <TodoWeek todos={todos} today={today} habits={[]} onEdit={vi.fn()} />
     </StoreContextProvider>,
   );
   return context;
@@ -42,6 +42,10 @@ function moveVia(title: string, target: string) {
 }
 
 describe("TodoWeek", () => {
+  // jsdom has no layout or scrollIntoView; today's column scrolls itself into view.
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -243,5 +247,93 @@ describe("TodoWeek", () => {
     // Then: only Wednesday is marked as today for sighted and screen-reader users
     expect(column("Wed").getAttribute("aria-current")).toBe("date");
     expect(column("Tue").getAttribute("aria-current")).toBeNull();
+  });
+
+  it("shows a visible Today badge on today's column even when it is empty", () => {
+    // Given / When: the week renders with no todos at all
+    renderWeek([]);
+
+    // Then: only Wednesday carries the text cue, and the heading stays the date
+    expect(within(column("Wed")).getByText("Today")).toBeTruthy();
+    expect(within(column("Tue")).queryByText("Today")).toBeNull();
+    expect(within(column("Wed")).getByRole("heading").textContent).toBe("Wed Jan 9");
+  });
+
+  it("marks Sunday as today at the end of the week, with exactly one badge", () => {
+    // Given / When: today is Sunday, the last day of the Mon 7 - Sun 13 week
+    renderWeek([], {}, "2030-01-13");
+
+    // Then: Sunday is today and no other day is
+    expect(column("Sun").getAttribute("aria-current")).toBe("date");
+    expect(within(column("Sun")).getByText("Today")).toBeTruthy();
+    expect(column("Mon").getAttribute("aria-current")).toBeNull();
+    expect(screen.getAllByText("Today")).toHaveLength(1);
+  });
+
+  it("builds a week that crosses a month and year boundary around today", () => {
+    // Given / When: today is Tuesday 31 December 2030; the week runs Mon Dec 30 - Sun Jan 5
+    renderWeek([testTodo({ id: "y", title: "New year plan", dueDate: "2031-01-01" })], {}, "2030-12-31");
+
+    // Then: the days span both years, Tuesday is today and the todo sits on New Year's Day
+    const names = within(screen.getByRole("group", { name: "Todo week" }))
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(names.slice(0, 7)).toEqual(["Mon Dec 30", "Tue Dec 31", "Wed Jan 1", "Thu Jan 2", "Fri Jan 3", "Sat Jan 4", "Sun Jan 5"]);
+    expect(column("Tue").getAttribute("aria-current")).toBe("date");
+    expect(cardTitles("Wed")).toEqual(["New year plan"]);
+  });
+
+  it("keeps every card, full long titles and the Today badge on a busy today", () => {
+    // Given: twelve todos on today, one with a very long unbroken title
+    const long = "Refactor".repeat(30);
+    const todos = Array.from({ length: 12 }, (_, i) =>
+      testTodo({ id: `t${i}`, title: i === 0 ? long : `Task ${i}`, dueDate: TODAY, position: i }),
+    );
+    renderWeek(todos);
+
+    // Then: nothing is dropped or truncated, the count matches and today is still marked
+    expect(cardTitles("Wed")).toHaveLength(12);
+    expect(cardTitles("Wed")[0]).toBe(long);
+    expect(within(column("Wed")).getByLabelText("12 todos")).toBeTruthy();
+    expect(within(column("Wed").querySelector("header") as HTMLElement).getByText("Today")).toBeTruthy();
+  });
+
+  it("moves a todo onto today's column from the keyboard/touch menu", () => {
+    // Given: a todo on Monday and today's column labelled by its date
+    const placeTodo = vi.fn(async () => true);
+    renderWeek([testTodo({ id: "m", title: "Monday task", dueDate: MONDAY })], { placeTodo });
+
+    // When: it is moved to today (Wed Jan 9)
+    moveVia("Monday task", "Wed Jan 9");
+
+    // Then: it gets today's date
+    expect(placeTodo).toHaveBeenCalledWith("m", { dueDate: TODAY }, ["m"]);
+  });
+
+  it("does not confirm a move onto today that the server refused", async () => {
+    // Given: the server refuses the move
+    const placeTodo = vi.fn(async () => false);
+    const showToast = vi.fn();
+    renderWeek([testTodo({ id: "m", title: "Monday task", dueDate: MONDAY })], { placeTodo, showToast });
+
+    // When: it is moved to today
+    moveVia("Monday task", "Wed Jan 9");
+
+    // Then: no "Moved" toast (the store shows its own error)
+    await waitFor(() => expect(placeTodo).toHaveBeenCalled());
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("scrolls today's column into view, without animation, when today is late in the week", () => {
+    // Given: a spy on scrolling (jsdom has no layout)
+    const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+
+    // When: today is Saturday, which starts off-screen on narrow and desktop widths
+    renderWeek([], {}, "2030-01-12");
+
+    // Then: only Saturday is scrolled to, inside the row, with no smooth motion
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(column("Sat"));
+    expect(scrollIntoView).toHaveBeenCalledWith({ inline: "start", block: "nearest", behavior: "auto" });
   });
 });

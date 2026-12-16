@@ -207,6 +207,7 @@ export function testStoreContext(patch: Partial<StoreState> = {}): StoreState {
     hasMoreDoneTodos: false,
     loadingOlderDoneTodos: false,
     loadOlderDone: async () => {},
+    doneHistory: { months: [], cleanupPending: false },
     createTodo: async () => true,
     updateTodo: async () => true,
     moveTodo: async () => true,

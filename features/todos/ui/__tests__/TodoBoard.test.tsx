@@ -246,4 +246,16 @@ describe("TodoBoard keyboard dragging", () => {
     expect(document.body.textContent).toContain('Moving "Stretch" was cancelled.');
     expect(placeTodo).not.toHaveBeenCalled();
   });
+
+  it("never auto-scrolls the Board, which has no today column", () => {
+    // Given: a spy on scrolling (jsdom has no layout)
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    // When: the board renders
+    renderBoard([testTodo({ id: "a", title: "Stretch" })]);
+
+    // Then: nothing is scrolled
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
 });

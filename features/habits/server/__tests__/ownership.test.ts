@@ -42,6 +42,9 @@ describe("repository ownership boundaries", () => {
 
   it("scopes habit detail reads by user id", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn(async () => null),
       },
@@ -61,6 +64,9 @@ describe("repository ownership boundaries", () => {
 
   it("lists only active habits for the user and maps persisted records to domain shape", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findMany: vi.fn(async () => [habitRecord]),
       },
@@ -84,6 +90,9 @@ describe("repository ownership boundaries", () => {
 
   it("creates habits with owner fields and optional contract data", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         // The cap check counts active habits before creating; return 0 (under cap).
         count: vi.fn(async () => 0),
@@ -122,6 +131,9 @@ describe("repository ownership boundaries", () => {
 
   it("does not update a habit that is not visible to the user", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn(async () => null),
         update: vi.fn(),
@@ -137,6 +149,9 @@ describe("repository ownership boundaries", () => {
   it("updates habit contracts and notes using user-owned records", async () => {
     const updatedRecord = { ...habitRecord, name: "Renamed" };
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn(async () => habitRecord),
         update: vi.fn(async () => updatedRecord),
@@ -168,6 +183,9 @@ describe("repository ownership boundaries", () => {
 
   it("archives visible habits without deleting them", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn(async () => habitRecord),
         update: vi.fn(),
@@ -182,6 +200,9 @@ describe("repository ownership boundaries", () => {
 
   it("upserts or clears daily check-ins only after habit ownership is confirmed", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn()
           .mockResolvedValueOnce(habitRecord)
@@ -207,6 +228,9 @@ describe("repository ownership boundaries", () => {
 
   it("adds notes and saves contracts through the same ownership gate", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn(async () => habitRecord),
         update: vi.fn(),
@@ -230,6 +254,9 @@ describe("repository ownership boundaries", () => {
 
   it("does not save formation verdicts for another user's habit", async () => {
     const db = {
+      // Run the transaction callback against the same mock; the advisory lock is a no-op.
+      $executeRaw: vi.fn(async () => 1),
+      $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
       habit: {
         findFirst: vi.fn(async () => null),
       },

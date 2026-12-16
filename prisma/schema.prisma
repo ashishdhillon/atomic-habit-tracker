@@ -50,6 +50,7 @@ model User {
   pets              Pet[]
   petFeedLogs       PetFeedLog[]
   todos             Todo[]
+  todoDoneSummaries TodoDoneSummary[]
 }
 
 model Account {
@@ -342,6 +343,31 @@ model Todo {
   habits TodoHabit[]
 
   @@index([userId, status])
+}
+
+// Done todos older than the retention window (90 days), folded into one row
+// per user, month and series once their detail rows are deleted. Keeps
+// all-time identity and habit totals while the Todo table stays bounded.
+model TodoDoneSummary {
+  id             String   @id @default(cuid())
+  userId         String
+  // YYYY-MM of the completion day.
+  month          String
+  // "repeat:<title>" for a recurring series, "one-off" for everything else.
+  seriesKey      String
+  // The series title, or null for the one-off bucket.
+  title          String?  @db.VarChar(120)
+  count          Int      @default(0)
+  // { "<identity label>": count }
+  identityCounts Json     @default("{}")
+  // { "<habit id>": count }
+  habitCounts    Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, seriesKey])
 }
 
 // Join table linking a todo to the habits it supports. Deleting either side

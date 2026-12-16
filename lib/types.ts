@@ -124,6 +124,8 @@ export interface StoreState {
   loadingOlderDoneTodos: boolean;
   /** Fetch the next page of older done todos and add them to `todos`. */
   loadOlderDone: () => Promise<void>;
+  /** Read-only: done todos older than the retention window, as monthly totals. */
+  doneHistory: DoneHistory;
   /**
    * Todo mutations (optimistic, see `features/todos/store.ts`). Each resolves
    * `true` once the server saved the change, `false` after a refusal or error
@@ -311,4 +313,22 @@ export interface StoreSnapshot {
   todoHistoryStart?: string;
   /** Whether any done todo is older than `todoHistoryStart` (more can be loaded). */
   hasOlderDoneTodos?: boolean;
+  /** Monthly totals of summarised old done todos, and whether a cleanup is pending. */
+  doneHistory?: DoneHistory;
+}
+
+/** Done todos summarised in one month (YYYY-MM) after their detail rows were removed. */
+export interface DoneMonthSummary {
+  month: string;
+  count: number;
+}
+
+/**
+ * Done todos older than the retention window (90 days) are condensed into
+ * monthly totals. `cleanupPending` is true while some still await that, so the
+ * UI can offer a backup first.
+ */
+export interface DoneHistory {
+  months: DoneMonthSummary[];
+  cleanupPending: boolean;
 }

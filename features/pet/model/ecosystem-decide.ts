@@ -27,10 +27,11 @@ export function scoreActions(agent: Agent, state: EcosystemState, rng: () => num
   const n = agent.needs;
   const p = agent.personality;
   const others = state.agents.length > 1;
-  const fruit = state.trees.some((t) => t.fruit > 0);
+  const peckish = agent.snackCooldown <= 0;
+  const fruit = peckish && state.trees.some((t) => t.fruit > 0);
   const scores: Record<ActionId, number> = {
     eat: fruit ? urgency(n.hunger) * (hasTrait(p, "foodie") ? 1.4 : 1) : 0,
-    hunt: state.critters.length ? urgency(n.hunger) * (hasTrait(p, "brave") ? 1.3 : 0.7) : 0,
+    hunt: peckish && state.critters.length ? urgency(n.hunger) * (hasTrait(p, "brave") ? 1.3 : 0.7) : 0,
     drink: urgency(n.thirst),
     sleep: urgency(n.energy) * (hasTrait(p, "lazy") ? 1.4 : 1),
     play: urgency(n.fun) * (hasTrait(p, "playful") ? 1.4 : 1),

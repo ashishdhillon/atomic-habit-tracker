@@ -81,6 +81,9 @@ describe("active-habit cap enforcement", () => {
     it("creates the habit and returns a success result when under the cap", async () => {
       // Given: the user is below the cap
       const db = {
+        // Run the transaction callback against the same mock; the advisory lock is a no-op.
+        $executeRaw: vi.fn(async () => 1),
+        $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
         habit: {
           count: vi.fn(async () => MAX_ACTIVE_HABITS - 1),
           create: vi.fn(async () => habitRecord),
@@ -98,6 +101,9 @@ describe("active-habit cap enforcement", () => {
     it("refuses with reason 'cap' and writes nothing when at the cap", async () => {
       // Given: the user already has the maximum active habits
       const db = {
+        // Run the transaction callback against the same mock; the advisory lock is a no-op.
+        $executeRaw: vi.fn(async () => 1),
+        $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
         habit: {
           count: vi.fn(async () => MAX_ACTIVE_HABITS),
           create: vi.fn(async () => habitRecord),
@@ -115,6 +121,9 @@ describe("active-habit cap enforcement", () => {
     it("refuses when above the cap (grandfathered data) without archiving anything", async () => {
       // Given: a pre-existing user with more than the cap allows
       const db = {
+        // Run the transaction callback against the same mock; the advisory lock is a no-op.
+        $executeRaw: vi.fn(async () => 1),
+        $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
         habit: {
           count: vi.fn(async () => MAX_ACTIVE_HABITS + 2),
           create: vi.fn(async () => habitRecord),

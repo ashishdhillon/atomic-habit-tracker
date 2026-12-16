@@ -91,3 +91,13 @@ SOLID + GRASP. Validation gate before push: `npm exec vitest run`, `npm run type
   the reusable `HelpTip` control in the component inventory / behaviour notes.
 - [x] 7.2 Run the full gate: `npm exec vitest run`, `npm run typecheck`, `npm run lint:app`,
   `npm run build` — all green. Then push `feat/max-3-active-habits` (no PR).
+
+## 8. Concurrency and reactivation (issue #70)
+
+- [x] 8.1 Reproduce with `features/habits/server/__tests__/habits-cap-concurrency.test.ts`:
+  simultaneous creates exceeded the cap and un-inducting at the cap reactivated a fourth habit.
+- [x] 8.2 Wrap `createHabit` and `saveFormationVerdict` in a transaction behind
+  `lockUserHabits` (`pg_advisory_xact_lock(hashtext('habits:' || userId))`); refuse
+  formed → keep-practicing at the cap with `{ ok: false, reason: "cap" }`.
+- [x] 8.3 Surface the refusal as 409 from `POST /api/v1/reflection/formation-verdicts` and roll
+  back + Toast in the store. Verify with vitest, typecheck and lint.
