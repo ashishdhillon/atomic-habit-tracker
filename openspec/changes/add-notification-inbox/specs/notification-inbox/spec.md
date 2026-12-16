@@ -55,10 +55,31 @@ count, achievement or journal, and SHALL carry an allow-listed route **and** act
 - **WHEN** the user selects a card whose action is already done
 - **THEN** the app navigates to the page without re-running the action and says it is already done
 
+### Requirement: Users can delete notifications
+
+Users SHALL be able to delete a single notification or clear all of them. A deleted
+notification SHALL never be shown again and SHALL NOT be regenerated for the same dedup key.
+
+#### Scenario: Delete one
+- **WHEN** the user activates Delete on a card
+- **THEN** the card disappears, focus moves to the next card or the empty state, and it is gone after reload
+
+#### Scenario: Deleted reminder is not regenerated
+- **WHEN** a sync runs on the same day after the user deleted a reminder
+- **THEN** the reminder does not reappear
+
+#### Scenario: Clear all
+- **WHEN** the user activates Clear all
+- **THEN** every notification is deleted and the empty state is shown
+
+#### Scenario: Delete fails
+- **WHEN** the delete request fails
+- **THEN** the card is restored and an error toast is shown
+
 ### Requirement: Cross-account isolation
 
 #### Scenario: Another user's notification id
-- **WHEN** a user marks read or dismisses a notification id belonging to another user
+- **WHEN** a user marks read or deletes a notification id belonging to another user
 - **THEN** nothing changes and no data about it is revealed
 
 ### Requirement: Accessible floating inbox

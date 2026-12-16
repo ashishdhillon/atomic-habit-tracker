@@ -23,6 +23,7 @@ model Notification {
   entityId  String?
   createdAt DateTime  @default(now())
   readAt    DateTime?
+  deletedAt DateTime? // user deleted: hidden everywhere, kept only as a dedup tombstone until expiresAt
   expiresAt DateTime
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([userId, dedupKey])
@@ -73,6 +74,13 @@ target against the store:
 - already resolved (habit checked in, pet fed, entry written) → navigate to the page without
   the action and show a toast "Already done".
 
+### Manual delete
+
+Each card has an accessible Delete button (`aria-label="Delete notification: <title>"`);
+"Clear all" deletes every visible card. Delete is optimistic in the store and rolls back with
+a toast on failure. Focus moves to the next card (or the empty state) after deletion.
+Tombstones do not count toward the 50-item cap shown to the user.
+
 ### UI
 
 - `NotificationButton` (client, fixed bottom-right, `env(safe-area-inset-*)` offsets, raised
@@ -94,8 +102,11 @@ target against the store:
    too nagging?
 4. **Throttle storage**: column on `UserPreference` (migration) vs in-memory (resets per
    instance, still safe thanks to dedup)?
-5. **Mark-all-read / dismiss** semantics: dismiss = delete, or hide-but-keep for dedup? (Proposed:
-   soft-dismiss via `readAt` + `dismissedAt` so a dismissed card is never regenerated that day.)
+5. **Manual delete (confirmed: users can delete notifications)**: each card has a Delete
+   button, plus "Clear all". Deleting sets `deletedAt`; the row is never shown or counted
+   again and acts only as a dedup tombstone so the same reminder is not regenerated that day,
+   then is purged at `expiresAt`. Open question: should "Clear all" also be offered, and
+   should delete be undoable via a short toast?
 6. Approval to write and (later, by a human) apply the Prisma migration.
 
 ## Risks

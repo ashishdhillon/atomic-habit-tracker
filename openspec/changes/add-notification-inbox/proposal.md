@@ -15,6 +15,8 @@ Issue #73 asks for a small, bounded, in-app inbox (no push/email) whose cards de
   never create a storm.
 - Floating bottom-right button + anchored scrollable bubble (dims background only while open;
   closes on button, click-away, Escape; returns focus to the button).
+- Users can delete a notification (or clear all); deleted reminders are tombstoned so they
+  are not regenerated.
 - Each card carries a `target` = `{ route, action, entityId? }`. Opening resolves it against the
   current store; deleted/resolved targets show a friendly "no longer needed" state instead of
   a broken page.
