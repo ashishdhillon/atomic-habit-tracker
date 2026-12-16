@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { mulberry32 } from "../genome";
-import { createEcosystem, scoreActions, stepEcosystem, NEEDS, type EcosystemState } from "../ecosystem";
+import { createEcosystem, scoreActions, stepEcosystem, syncHunger, NEEDS, SNACK_COOLDOWN_SECONDS, type EcosystemState } from "../ecosystem";
 import { personalityFor, TRAIT_COUNT, TRAITS } from "../personality";
 import { generateWorld } from "../world";
 
@@ -105,5 +105,74 @@ describe("ecosystem", () => {
     expect(best).toBe("drink");
     // A lone pet has nobody to chat with.
     expect(scores.chat).toBe(0);
+  });
+});
+
+describe("hunger mirrors real fullness", () => {
+  it("starts each agent's hunger at its pet's fullness, clamped to 0..100", () => {
+    const eco = createEcosystem(world, [
+      { ...pets[0], hunger: 40 },
+      { ...pets[1], hunger: 140 },
+    ]);
+    expect(eco.agents.map((a) => a.needs.hunger)).toEqual([40, 100]);
+  });
+
+  it("never drains or refills hunger while the world runs, even when pets eat or hunt", () => {
+    // Given a starving and a full pet
+    const eco = run(createEcosystem(world, [{ ...pets[0], hunger: 0 }, { ...pets[1], hunger: 100 }]), 120);
+    // Then the simulation leaves both at their real fullness
+    expect(eco.agents.map((a) => a.needs.hunger)).toEqual([0, 100]);
+  });
+
+  it("syncHunger updates only the listed pets and keeps identity when nothing changed", () => {
+    const eco = createEcosystem(world, [{ ...pets[0], hunger: 20 }, { ...pets[1], hunger: 50 }]);
+    expect(syncHunger(eco, new Map([["a", 20]]))).toBe(eco);
+    const next = syncHunger(eco, new Map([["a", 87], ["ghost", 10]]));
+    expect(next.agents.map((a) => a.needs.hunger)).toEqual([87, 50]);
+    expect(eco.agents[0].needs.hunger).toBe(20);
+  });
+
+  it("syncHunger clamps out-of-range fullness and is a no-op for an empty map", () => {
+    const eco = createEcosystem(world, [{ ...pets[0], hunger: 20 }]);
+    expect(syncHunger(eco, new Map())).toBe(eco);
+    expect(syncHunger(eco, new Map([["a", -5]])).agents[0].needs.hunger).toBe(0);
+    expect(syncHunger(eco, new Map([["a", 250]])).agents[0].needs.hunger).toBe(100);
+  });
+});
+
+describe("a low-Fullness pet does not loop on food", () => {
+  const starving = () => createEcosystem(world, [{ ...pets[0], hunger: 0 }]);
+
+  it("wants food while hungry and free of a recent snack", () => {
+    const eco = starving();
+    expect(eco.agents[0].snackCooldown).toBe(0);
+    expect(scoreActions(eco.agents[0], eco, () => 0).eat).toBeGreaterThan(0);
+  });
+
+  it("ignores fruit and prey right after a snack, then gets peckish again", () => {
+    // Given a starving pet that just snacked, with prey nearby
+    const eco = starving();
+    eco.critters = [{ id: "c", x: 10, dir: 1, hue: 0 }];
+    eco.agents[0].snackCooldown = SNACK_COOLDOWN_SECONDS;
+    const scores = scoreActions(eco.agents[0], eco, () => 0);
+    expect(scores.eat).toBe(0);
+    expect(scores.hunt).toBe(0);
+    // When the cooldown runs out, food appeals again
+    const later = stepEcosystem(eco, SNACK_COOLDOWN_SECONDS + 1, mulberry32(1));
+    expect(later.agents[0].snackCooldown).toBe(0);
+  });
+
+  it("snacks at most once per cooldown window while Fullness stays empty", () => {
+    let eco = starving();
+    const rng = mulberry32(3);
+    let snacks = 0;
+    for (let t = 0; t < 240 * 4; t += 1) {
+      const before = eco.agents[0].snackCooldown;
+      eco = stepEcosystem(eco, 0.25, rng);
+      if (eco.agents[0].snackCooldown > before) snacks += 1;
+    }
+    expect(snacks).toBeGreaterThan(0);
+    expect(snacks).toBeLessThanOrEqual(Math.ceil(240 / SNACK_COOLDOWN_SECONDS));
+    expect(eco.agents[0].needs.hunger).toBe(0);
   });
 });

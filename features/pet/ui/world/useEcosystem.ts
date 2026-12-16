@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { createEcosystem, mulberry32, stepEcosystem, type EcosystemState, type PetView, type World } from "../..";
+import { createEcosystem, mulberry32, stepEcosystem, syncHunger, type EcosystemState, type PetView, type World } from "../..";
 
 /** How often the simulation advances, in milliseconds. */
 const TICK_MS = 250;
+
+/** A pet's real fullness on the world's 0..100 need scale (whole percent, like the Fullness bar). */
+const hungerOf = (pet: PetView) => Math.round(pet.satietyRatio * 100);
 
 /**
  * Runs the client-side pet ecosystem for one world. The simulation restarts
@@ -14,7 +17,7 @@ const TICK_MS = 250;
 export function useEcosystem(world: World, pets: readonly PetView[], reduceMotion: boolean | null): EcosystemState {
   const petKey = pets.map((p) => p.id).join(",");
   const initial = useMemo(
-    () => createEcosystem(world, pets.map((p) => ({ id: p.id, name: p.name, seed: p.genome.seed }))),
+    () => createEcosystem(world, pets.map((p) => ({ id: p.id, name: p.name, seed: p.genome.seed, hunger: hungerOf(p) }))),
     // petKey captures the identity of the pets; names/seeds never change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [world, petKey],
@@ -25,6 +28,15 @@ export function useEcosystem(world: World, pets: readonly PetView[], reduceMotio
   if (source !== initial) {
     setSource(initial);
     setState(initial);
+  }
+  // Keep world hunger equal to each pet's real fullness (feeds and decay). The
+  // tick never touches hunger, so a tick racing a feed cannot overwrite it.
+  const hungerKey = pets.map((p) => `${p.id}:${hungerOf(p)}`).join(",");
+  const [syncedKey, setSyncedKey] = useState(hungerKey);
+  if (syncedKey !== hungerKey) {
+    setSyncedKey(hungerKey);
+    const hungerById = new Map(pets.map((p) => [p.id, hungerOf(p)]));
+    setState((s) => syncHunger(s, hungerById));
   }
 
   useEffect(() => {

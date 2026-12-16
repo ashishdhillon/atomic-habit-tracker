@@ -14,6 +14,8 @@ import { dateAdd } from "@/lib/helpers";
 import { logger, redactUserId } from "@/lib/logger";
 import type { Todo } from "@/lib/types";
 
+import { readCounts } from "../model/done-retention";
+
 import { toTodo, todoInclude } from "./todo-records";
 
 type DbClient = typeof defaultDb;
@@ -35,6 +37,8 @@ export function doneHistoryStart(today: string): string {
  * For each identity label, how many done todos linked to it were completed
  * before the loaded window. Lets the identity page show all-time totals
  * without loading every old todo. A label listed twice on one todo counts once.
+ * Todos already folded into monthly summaries (see todo-compaction) are
+ * included through the summaries' identity counts.
  */
 export async function countOlderDoneTodosByIdentity(
   userId: string,
@@ -44,11 +48,19 @@ export async function countOlderDoneTodosByIdentity(
   log.debug("Counting older done todos by identity", { event: "repo.todo.older_identity_counts", userId: redactUserId(userId) });
   validateDatabaseUrl();
 
-  const rows = await db.todo.findMany({
-    where: { userId, status: "done", completedOn: { lt: doneHistoryStart(today) } },
-    select: { identities: true },
-  });
+  const [rows, summaries] = await Promise.all([
+    db.todo.findMany({
+      where: { userId, status: "done", completedOn: { lt: doneHistoryStart(today) } },
+      select: { identities: true },
+    }),
+    db.todoDoneSummary.findMany({ where: { userId }, select: { identityCounts: true } }),
+  ]);
   const counts: Record<string, number> = {};
+  for (const summary of summaries) {
+    for (const [label, count] of Object.entries(readCounts(summary.identityCounts))) {
+      counts[label] = (counts[label] ?? 0) + count;
+    }
+  }
   for (const row of rows) {
     // Trim the same way habit identities are, so ' a runner ' matches 'a runner'.
     const labels = new Set(row.identities.map((label) => label.trim()).filter(Boolean));

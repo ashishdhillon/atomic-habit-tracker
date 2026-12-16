@@ -2,7 +2,9 @@
 
 import { Button, Card } from "@/components/ui";
 import { groupForList, type TodoListSections } from "@/features/todos";
-import type { Habit, Todo } from "@/lib/types";
+import type { DoneHistory, Habit, Todo } from "@/lib/types";
+
+import { DoneCleanupNotice, EarlierDoneMonths } from "./DoneHistory";
 
 import styles from "./TodoList.module.css";
 import { TodoRow } from "./TodoRow";
@@ -14,6 +16,8 @@ interface TodoListProps {
   onEdit: (todo: Todo) => void;
   /** Paging for done todos older than the loaded 30 days ("Load older"). */
   olderDone?: { hasMore: boolean; loading: boolean; onLoad: () => void };
+  /** Done todos past the 90-day retention window, as monthly totals. */
+  doneHistory?: DoneHistory;
 }
 
 /** The open sections, in reading order. Done is shown last, folded away. */
@@ -30,7 +34,8 @@ const OPEN_SECTIONS: ReadonlyArray<{ key: Exclude<keyof TodoListSections, "done"
  * Upcoming and No date, with finished todos tucked into a collapsed "Done"
  * section at the bottom. Empty sections are hidden.
  */
-export function TodoList({ todos, today, habits, onEdit, olderDone }: TodoListProps) {
+export function TodoList({ todos, today, habits, onEdit, olderDone, doneHistory }: TodoListProps) {
+  const earlierMonths = doneHistory?.months ?? [];
   const sections = groupForList(todos, today);
   const rows = (items: Todo[]) => (
     <ul className={styles.rows}>
@@ -50,7 +55,7 @@ export function TodoList({ todos, today, habits, onEdit, olderDone }: TodoListPr
           <Card padding="none">{rows(sections[key])}</Card>
         </section>
       ))}
-      {sections.done.length > 0 || olderDone?.hasMore ? (
+      {sections.done.length > 0 || olderDone?.hasMore || earlierMonths.length > 0 ? (
         <details className={styles.section}>
           <summary className={styles.summary}>
             Done <span className={styles.count}>{sections.done.length}</span>
@@ -64,6 +69,9 @@ export function TodoList({ todos, today, habits, onEdit, olderDone }: TodoListPr
               </Button>
             </div>
           ) : null}
+          <DoneCleanupNotice pending={doneHistory?.cleanupPending ?? false} />
+          {/* Older than that, only monthly totals are kept; shown once paging has ended. */}
+          {olderDone?.hasMore ? null : <EarlierDoneMonths months={earlierMonths} />}
         </details>
       ) : null}
     </div>
