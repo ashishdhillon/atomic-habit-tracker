@@ -74,7 +74,11 @@ export async function createTodo(userId: string, input: TodoCreateInput, db: DbC
         log.info("Todo create repeated: returning the saved todo", { event: "repo.todo.create.repeat", userId: redactUserId(userId) });
         return { ok: true, todo: toTodo(prior) };
       }
-      if (prior) return { ok: false, reason: "not_found" };
+      // Another account's id: fail like any unexpected error, so the answer doesn't reveal that the id exists.
+      if (prior) {
+        log.warn("Todo create request id is taken", { event: "repo.todo.create.id_taken", userId: redactUserId(userId) });
+        throw new Error("Couldn't save the todo.");
+      }
     }
     const counts = await loadOpenCounts(tx, userId);
     const reason = capReason(counts, { open: true, recurring });

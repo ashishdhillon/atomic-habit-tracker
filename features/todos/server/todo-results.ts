@@ -16,7 +16,7 @@ export type TodoInvalidHabit = { ok: false; reason: "invalid_habit" };
 /** A recurring todo would be left without a due date. */
 export type TodoNeedsDueDate = { ok: false; reason: "recurrence_needs_due_date" };
 
-export type CreateTodoResult = { ok: true; todo: Todo } | TodoCapError | TodoInvalidHabit | TodoNotFound;
+export type CreateTodoResult = { ok: true; todo: Todo } | TodoCapError | TodoInvalidHabit;
 export type UpdateTodoResult = { ok: true; todo: Todo } | TodoNotFound | TodoCapError | TodoInvalidHabit | TodoNeedsDueDate;
 export type DeleteTodoResult = { ok: true; id: string } | TodoNotFound;
 

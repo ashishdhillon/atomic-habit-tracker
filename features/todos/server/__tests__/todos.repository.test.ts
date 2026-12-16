@@ -98,10 +98,9 @@ describe("todos repository", () => {
         expect(db.todos).toHaveLength(50);
       });
 
-      it("refuses an id that belongs to another user's todo and saves nothing", async () => {
+      it("fails generically for an id that belongs to another user's todo, revealing nothing, and saves nothing", async () => {
         const db = createFakeDb({ todos: [todoRow({ id: requestId, userId: OTHER_USER, title: "Theirs" })] });
-        const result = await createTodo(USER, { title: "Stretch", requestId }, db as never);
-        expect(result).toEqual({ ok: false, reason: "not_found" });
+        await expect(createTodo(USER, { title: "Stretch", requestId }, db as never)).rejects.toThrow("Couldn't save the todo.");
         expect(db.todos).toHaveLength(1);
         expect(rowById(db, requestId)?.title).toBe("Theirs");
       });
